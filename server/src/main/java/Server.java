@@ -24,7 +24,8 @@ public class Server {
             Demo.NotificationSubjectPrx subject = Demo.NotificationSubjectPrx.uncheckedCast(
                     adapter.add(controlCenter,
                             com.zeroc.Ice.Util.stringToIdentity("NotificationSubject")));
-            adapter.add(controlCenter, com.zeroc.Ice.Util.stringToIdentity("AlertController"));
+            adapter.add(new AlertControllerEndpoint(controlCenter),
+                    com.zeroc.Ice.Util.stringToIdentity("AlertController"));
             adapter.add(alertModel, com.zeroc.Ice.Util.stringToIdentity("AlertModel"));
             adapter.add(alertView, com.zeroc.Ice.Util.stringToIdentity("AlertView"));
             adapter.activate();

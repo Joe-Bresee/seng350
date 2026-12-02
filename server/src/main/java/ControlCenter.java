@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public class ControlCenter implements Demo.NotificationSubject, Demo.AlertController {
+public class ControlCenter implements Demo.NotificationSubject {
     private static final long CALLBACK_TIMEOUT_SECONDS = 10;
 
     private final BrokerRegistryPrx registry;
@@ -74,7 +74,6 @@ public class ControlCenter implements Demo.NotificationSubject, Demo.AlertContro
                 System.currentTimeMillis(), notificationsExpected, notificationsDelivered);
     }
 
-    @Override
     public Demo.NotificationReceipt handleAlert(Demo.Alert alert, Current current) {
         return handleAlert(alert);
     }
