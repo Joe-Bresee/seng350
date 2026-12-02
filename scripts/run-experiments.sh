@@ -11,11 +11,15 @@ printf 'thread_pool_size,run,client,average_send_latency_ms,throughput_msg_per_s
 
 for size in 1 4 8 12; do
     for run in $(seq 1 "$RUNS"); do
-        rm -rf Group9
         log_file="experiments/server-${size}-${run}.log"
-        java -jar server/build/libs/server.jar "--config=server-threadpool-${size}.cfg" > "$log_file" 2>&1 &
+        java -jar broker/build/libs/broker.jar > "experiments/broker-${size}-${run}.log" 2>&1 &
+        broker_pid=$!
+        sleep 1
+        storage_root="storage/experiments-${size}-${run}"
+        java -Dstorage.root="$storage_root" -jar server/build/libs/server.jar \
+            "--config=server-threadpool-${size}.cfg" > "$log_file" 2>&1 &
         server_pid=$!
-        trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+        trap 'kill "$server_pid" "$broker_pid" 2>/dev/null || true' EXIT
         sleep 2
 
         client_logs=()
@@ -39,7 +43,7 @@ for size in 1 4 8 12; do
             printf '%s,%s,%s,%s,%s\n' "$size" "$run" "$bus_id" \
                 "${latency:-NA}" "${throughput:-NA}" >> "$OUTPUT_CSV"
         done
-        kill "$server_pid" 2>/dev/null || true
+        kill "$server_pid" "$broker_pid" 2>/dev/null || true
         sleep 1
         trap - EXIT
     done

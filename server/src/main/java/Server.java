@@ -13,14 +13,23 @@ public class Server {
         try (com.zeroc.Ice.Communicator communicator = com.zeroc.Ice.Util.initialize(
                 iceArguments.toArray(new String[0]), configFile)) {
             com.zeroc.Ice.ObjectAdapter adapter = communicator.createObjectAdapter("Service");
-            ControlCenter controlCenter = new ControlCenter();
-            
-            adapter.add(controlCenter, com.zeroc.Ice.Util.stringToIdentity("NotificationSubject"));
+            Demo.BrokerRegistryPrx registry = Demo.BrokerRegistryPrx.checkedCast(
+                    communicator.propertyToProxy("BrokerRegistry.Proxy"));
+            if (registry == null) {
+                throw new IllegalStateException("BrokerRegistry.Proxy is not configured");
+            }
+            ControlCenter controlCenter = new ControlCenter(registry);
+            Demo.NotificationSubjectPrx subject = Demo.NotificationSubjectPrx.uncheckedCast(
+                    adapter.add(controlCenter,
+                            com.zeroc.Ice.Util.stringToIdentity("NotificationSubject")));
             adapter.activate();
-            
-            System.out.println("Control center running with configuration: " + configFile);
-            
-            communicator.waitForShutdown();
+            registry.registerServer("central", subject);
+            try {
+                System.out.println("Control center registered with broker using configuration: " + configFile);
+                communicator.waitForShutdown();
+            } finally {
+                registry.unregisterServer("central", subject);
+            }
         }
     }
 }
