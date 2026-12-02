@@ -1,4 +1,6 @@
 data/**
+storage/
+experiments/*-raw/
 .gradle/
 build/
 client/build/

@@ -1,0 +1,74 @@
+name: Comprehensive Ice broker test
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  comprehensive-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BUS_COUNT: "3"
+      IMAGE_COUNT: "20"
+      FREQUENCY_MS: "50"
+      CRITICAL_PERCENTAGE: "50"
+      STARTUP_TIMEOUT_SECONDS: "60"
+      LOG_DIR: experiments/ci-run
+      STORAGE_ROOT: storage/ci-run
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install ZeroC Ice Slice compiler
+        run: |
+          wget https://download.zeroc.com/ice/3.7/ubuntu24.04/ice-repo-3.7_1.0.0_all.deb \
+            -O /tmp/ice-repo.deb
+          sudo dpkg -i /tmp/ice-repo.deb
+          sudo apt-get update
+          sudo apt-get install --yes zeroc-ice-compilers
+          slice2java --version
+
+      - name: Run comprehensive broker integration script
+        run: ./script.sh
+
+      - name: Verify client results, notifications, and archived images
+        shell: bash
+        run: |
+          set -euo pipefail
+          for index in $(seq 1 "$BUS_COUNT"); do
+            log="$LOG_DIR/client-script-${index}.log"
+            grep -Fq "Client summary: bus=script-${index} messages=${IMAGE_COUNT} successful=${IMAGE_COUNT} successRate=1.0000" "$log"
+            grep -Fq "Notification received: ACTION for script-${index}" "$log"
+            grep -Fq "Notification received: GENERALINTEREST from script-" "$log"
+          done
+
+          expected_images=$((BUS_COUNT * IMAGE_COUNT))
+          actual_images=$(find "$STORAGE_ROOT" -type f -name '*.jpg' | wc -l | tr -d ' ')
+          if [[ "$actual_images" -ne "$expected_images" ]]; then
+            echo "Expected $expected_images archived images, found $actual_images" >&2
+            exit 1
+          fi
+
+      - name: Upload integration logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ice-broker-test-logs
+          path: |
+            experiments/ci-run/
+            storage/ci-run/
+          if-no-files-found: warn

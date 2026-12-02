@@ -9,14 +9,65 @@ OUTPUT_CSV="${OUTPUT_CSV:-experiments/results.csv}"
 mkdir -p "$(dirname "$OUTPUT_CSV")"
 printf 'thread_pool_size,run,client,average_send_latency_ms,throughput_msg_per_sec\n' > "$OUTPUT_CSV"
 
+broker_pid=""
+server_pid=""
+client_pids=()
+cleanup() {
+    for pid in "${client_pids[@]}" "$server_pid" "$broker_pid"; do
+        if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+        fi
+    done
+    for pid in "${client_pids[@]}" "$server_pid" "$broker_pid"; do
+        if [[ -n "$pid" ]]; then
+            wait "$pid" 2>/dev/null || true
+        fi
+    done
+    client_pids=()
+    server_pid=""
+    broker_pid=""
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 for size in 1 4 8 12; do
     for run in $(seq 1 "$RUNS"); do
-        rm -rf Group9
         log_file="experiments/server-${size}-${run}.log"
-        java -jar server/build/libs/server.jar "--config=server-threadpool-${size}.cfg" > "$log_file" 2>&1 &
+        java -jar broker/build/libs/broker.jar > "experiments/broker-${size}-${run}.log" 2>&1 &
+        broker_pid=$!
+        for _ in $(seq 1 30); do
+            if grep -Fq "Broker registry running" "experiments/broker-${size}-${run}.log"; then
+                break
+            fi
+            if ! kill -0 "$broker_pid" 2>/dev/null; then
+                echo "Broker exited during startup; inspect experiments/broker-${size}-${run}.log" >&2
+                exit 1
+            fi
+            sleep 1
+        done
+        if ! grep -Fq "Broker registry running" "experiments/broker-${size}-${run}.log"; then
+            echo "Timed out waiting for broker; inspect experiments/broker-${size}-${run}.log" >&2
+            exit 1
+        fi
+        storage_root="storage/experiments-${size}-${run}"
+        java -Dstorage.root="$storage_root" -jar server/build/libs/server.jar \
+            "--config=server-threadpool-${size}.cfg" > "$log_file" 2>&1 &
         server_pid=$!
-        trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-        sleep 2
+        for _ in $(seq 1 30); do
+            if grep -Fq "Control center registered with broker" "$log_file"; then
+                break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+                echo "Server exited during startup; inspect $log_file" >&2
+                exit 1
+            fi
+            sleep 1
+        done
+        if ! grep -Fq "Control center registered with broker" "$log_file"; then
+            echo "Timed out waiting for server; inspect $log_file" >&2
+            exit 1
+        fi
 
         client_logs=()
         client_pids=()
@@ -28,9 +79,14 @@ for size in 1 4 8 12; do
             client_pids+=("$!")
         done
 
+        client_status=0
         for pid in "${client_pids[@]}"; do
-            wait "$pid"
+            wait "$pid" || client_status=1
         done
+        if (( client_status != 0 )); then
+            echo "A client failed; inspect experiments/client-${size}-${run}-*.log" >&2
+            exit "$client_status"
+        fi
         for bus_id in 1 2 3 4; do
             client_log="${client_logs[$((bus_id - 1))]}"
             summary=$(grep 'Client summary:' "$client_log" | tail -n 1 || true)
@@ -39,9 +95,8 @@ for size in 1 4 8 12; do
             printf '%s,%s,%s,%s,%s\n' "$size" "$run" "$bus_id" \
                 "${latency:-NA}" "${throughput:-NA}" >> "$OUTPUT_CSV"
         done
-        kill "$server_pid" 2>/dev/null || true
-        sleep 1
-        trap - EXIT
+        client_pids=()
+        cleanup
     done
 done
 

@@ -1,73 +1,100 @@
 import com.zeroc.Ice.Current;
+import Demo.BrokerRegistryPrx;
 import Demo.BusNotificationObserverPrx;
+import Demo.ClientRegistration;
 
+import java.io.IOException;
 import java.nio.file.Paths;
-import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class ControlCenter implements Demo.NotificationSubject {
-    private final Map<BusNotificationObserverPrx, String> busObservers = new ConcurrentHashMap<>();
-    private final ImageStorage imageStorage = new ImageStorage(Paths.get("Group9"));
+    private final BrokerRegistryPrx registry;
+    private final ImageStorage imageStorage;
     private final CriticalityProcessor criticalityProcessor = new CriticalityProcessor();
     private final AtomicInteger processedMessages = new AtomicInteger();
 
+    public ControlCenter(BrokerRegistryPrx registry) {
+        this.registry = registry;
+        imageStorage = new ImageStorage(Paths.get(
+                System.getProperty("storage.root", "storage")));
+    }
+
     @Override
     public void subscribe(BusNotificationObserverPrx observer, String busId, Current current) {
-        busObservers.put(observer, busId);
-        System.out.println("Bus subscribed: " + busId);
+        registry.registerClient(busId, observer);
+    }
+
+    @Override
+    public void unsubscribe(String busId, BusNotificationObserverPrx observer, Current current) {
+        registry.unregisterClient(busId, observer);
     }
 
     @Override
     public String[] getState(Current current) {
-        return new String[0];
+        return Arrays.stream(registry.listClients())
+                .map(client -> client.busId)
+                .toArray(String[]::new);
     }
 
     @Override
-    public void sendMessage(String serializedMessage, Current current) {
+    public void sendMessage(Demo.ImageMessage message, Current current) {
+        validateMessage(message);
         try {
-            ImageMessage message = deserialize(serializedMessage);
             imageStorage.store(message);
-            CriticalityProcessor.EventTag tag = criticalityProcessor.determineTag(message.getTag());
-            if (tag == CriticalityProcessor.EventTag.GENERALINTEREST) {
-                notifyAllBuses("GENERALINTEREST from " + message.getBusID());
-            } else if (tag == CriticalityProcessor.EventTag.CRITICAL) {
-                notifyOriginatingBus(message.getBusID(), "ACTION for " + message.getBusID());
-            }
-            int count = processedMessages.incrementAndGet();
-            if (count % 100 == 0) {
-                System.out.println("Processed messages: " + count);
-            }
-        } catch (Exception exception) {
-            System.err.println("Unable to process message: " + exception.getMessage());
+        } catch (IOException exception) {
+            System.err.println("Unable to archive image from " + message.busId
+                    + ": " + exception.getMessage());
+            throw new IllegalStateException("Unable to archive incoming image", exception);
+        }
+
+        CriticalityProcessor.EventTag tag = criticalityProcessor.determineTag(message.tag);
+        if (tag == CriticalityProcessor.EventTag.GENERALINTEREST) {
+            notifyClients("GENERALINTEREST from " + message.busId, null);
+        } else if (tag == CriticalityProcessor.EventTag.CRITICAL) {
+            notifyClients("ACTION for " + message.busId, message.busId);
+        }
+        int count = processedMessages.incrementAndGet();
+        if (count % 100 == 0) {
+            System.out.println("Processed messages: " + count);
         }
     }
 
-    private void notifyAllBuses(String message) {
-        busObservers.forEach((observer, ignoredBusId) -> notifyObserver(observer, message));
-    }
-
-    private void notifyOriginatingBus(String busId, String message) {
-        busObservers.forEach((observer, subscribedBusId) -> {
-            if (busId.equals(subscribedBusId)) {
-                notifyObserver(observer, message);
+    private void notifyClients(String message, String targetBusId) {
+        for (ClientRegistration client : registry.listClients()) {
+            if (targetBusId == null || targetBusId.equals(client.busId)) {
+                notifyObserver(client.busId, client.observer, message);
             }
-        });
+        }
     }
 
-    private void notifyObserver(BusNotificationObserverPrx observer, String message) {
+    private void notifyObserver(String busId, BusNotificationObserverPrx observer, String message) {
         try {
-            observer.notifyCallbackAsync(message);
-        } catch (Exception exception) {
-            busObservers.remove(observer);
+            CompletableFuture<Void> notification = observer.notifyCallbackAsync(message);
+            notification.whenComplete((ignored, failure) -> {
+                if (failure != null) {
+                    System.err.println("Removing unreachable observer " + busId + ": "
+                            + failure.getMessage());
+                    try {
+                        registry.unregisterClient(busId, observer);
+                    } catch (RuntimeException exception) {
+                        System.err.println("Unable to remove unreachable observer " + busId + ": "
+                                + exception.getMessage());
+                    }
+                }
+            });
+        } catch (RuntimeException exception) {
+            System.err.println("Unable to notify observer " + busId + ": "
+                    + exception.getMessage());
+            registry.unregisterClient(busId, observer);
         }
     }
 
-    private ImageMessage deserialize(String serializedMessage) {
-        String[] parts = serializedMessage.split("\\|", 4);
-        return new ImageMessage(parts[0], parts[1], LocalDateTime.parse(parts[2]),
-                Base64.getDecoder().decode(parts[3]));
+    private static void validateMessage(Demo.ImageMessage message) {
+        if (message == null || message.busId == null || message.tag == null
+                || message.timestamp == null || message.image == null || message.image.length == 0) {
+            throw new IllegalArgumentException("Image message fields must be present and image data non-empty");
+        }
     }
 }
