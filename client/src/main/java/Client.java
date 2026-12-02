@@ -12,11 +12,14 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.UUID;
 
 public class Client {
     public static void main(String[] args) throws Exception {
         if (args.length < 4) {
-            System.err.println("Usage: Client <busId> <imageCount> <frequencyMs> <criticalPercentage> [metricsCsv]");
+            System.err.println("Usage: Client <busId> <imageCount> <frequencyMs> "
+                    + "<criticalPercentage> [metricsCsv] [startSignalFile] "
+                    + "[riskPercentage] [completionSignalFile]");
             return;
         }
 
@@ -24,8 +27,11 @@ public class Client {
         int imageCount = Integer.parseInt(args[1]);
         int frequencyMs = Integer.parseInt(args[2]);
         int criticalPercentage = Integer.parseInt(args[3]);
-        validateArguments(imageCount, frequencyMs, criticalPercentage);
-        Path metricsPath = args.length > 4 ? Paths.get(args[4]) : null;
+        int riskPercentage = args.length > 6 ? Integer.parseInt(args[6]) : 0;
+        String completionSignalFile = args.length > 7 ? args[7] : null;
+        validateArguments(busId, imageCount, frequencyMs, criticalPercentage, riskPercentage);
+        Path metricsPath = args.length > 4 && !args[4].isEmpty() ? Paths.get(args[4]) : null;
+        String startSignalFile = args.length > 5 ? args[5] : null;
 
         try (com.zeroc.Ice.Communicator communicator =
                      Util.initialize(new String[0], "client.cfg")) {
@@ -52,47 +58,100 @@ public class Client {
             try {
                 notificationSubject.subscribe(observer, busId);
                 subscribed = true;
-                long totalNanos = 0;
-                long successfulMessages = 0;
-                long previousLatencyNanos = -1;
+                System.out.println("Client ready: bus=" + busId);
+                awaitStartSignal(startSignalFile);
+
                 long batchStart = System.nanoTime();
+                long archivedMessages = 0;
+                long notificationExpected = 0;
+                long notificationDelivered = 0;
+                long notificationSuccessfulMessages = 0;
+                long generalInterestExpected = 0;
+                long generalInterestDelivered = 0;
+                long criticalAlerts = 0;
+                long riskAlerts = 0;
+                double meanLatencyMs = 0;
+                double latencyM2 = 0;
+                long samples = 0;
+                double previousLatencyMs = 0;
 
                 try (BufferedWriter metrics = openMetrics(metricsPath)) {
                     if (metrics != null) {
-                        metrics.write("bus_id,sequence,latency_ms,jitter_ms,success,"
-                                + "throughput_msg_per_sec,success_rate");
+                        metrics.write("bus_id,sequence,message_id,tag,latency_ms,"
+                                + "jitter_ms,archive_success,notification_expected,"
+                                + "notification_delivered,notification_success,"
+                                + "throughput_msg_per_sec,archive_success_rate");
                         metrics.newLine();
                     }
+
                     for (int i = 0; i < imageCount; i++) {
-                        String tag = i < imageCount * criticalPercentage / 100
-                                ? "CRITICAL" : "GENERALINTEREST";
+                        String tag = eventTag(i, imageCount, criticalPercentage, riskPercentage);
+                        String messageId = busId + "-" + UUID.randomUUID();
                         byte[] image = ScreenshotCapture.capture(busId, i + 1);
                         Demo.ImageMessage message = new Demo.ImageMessage(
-                                busId, tag, LocalDateTime.now().toString(), image);
+                                messageId, busId, tag, LocalDateTime.now().toString(), image);
+
                         long sendStart = System.nanoTime();
-                        boolean success = true;
+                        Demo.IngestReceipt receipt = null;
                         try {
-                            notificationSubject.sendMessage(message);
+                            receipt = notificationSubject.sendMessage(message);
                         } catch (Exception exception) {
-                            success = false;
-                            System.err.printf("Send failed: bus=%s sequence=%d error=%s%n",
+                            System.err.printf(Locale.ROOT,
+                                    "Send failed: bus=%s sequence=%d error=%s%n",
                                     busId, i + 1, exception.getMessage());
                         }
                         long latencyNanos = System.nanoTime() - sendStart;
-                        long jitterNanos = previousLatencyNanos < 0
-                                ? 0 : Math.abs(latencyNanos - previousLatencyNanos);
-                        previousLatencyNanos = latencyNanos;
-                        if (success) {
-                            totalNanos += latencyNanos;
-                            successfulMessages++;
+                        boolean archived = receipt != null && receipt.archived;
+                        boolean receiptValid = receipt != null;
+                        int expected = receipt == null ? 0 : receipt.notificationsExpected;
+                        int delivered = receipt == null ? 0 : receipt.notificationsDelivered;
+                        if (receipt != null && (!messageId.equals(receipt.messageId)
+                                || expected < 0 || delivered < 0 || delivered > expected)) {
+                            archived = false;
+                            receiptValid = false;
+                            System.err.printf(Locale.ROOT,
+                                    "Invalid ingestion acknowledgement: bus=%s sequence=%d%n",
+                                    busId, i + 1);
                         }
+
+                        double latencyMs = latencyNanos / 1_000_000.0;
+                        samples++;
+                        double delta = latencyMs - meanLatencyMs;
+                        meanLatencyMs += delta / samples;
+                        latencyM2 += delta * (latencyMs - meanLatencyMs);
+                        double jitterMs = samples == 1
+                                ? 0 : Math.abs(latencyMs - previousLatencyMs);
+                        previousLatencyMs = latencyMs;
+
+                        if (archived) {
+                            archivedMessages++;
+                        }
+                        notificationExpected += expected;
+                        notificationDelivered += delivered;
+                        if (receiptValid && delivered == expected) {
+                            notificationSuccessfulMessages++;
+                        }
+                        if ("GENERALINTEREST".equals(tag)) {
+                            generalInterestExpected += expected;
+                            generalInterestDelivered += delivered;
+                        } else if ("CRITICAL".equals(tag)) {
+                            criticalAlerts++;
+                        } else if ("RISK".equals(tag)) {
+                            riskAlerts++;
+                        }
+
+                        long elapsedNanos = System.nanoTime() - batchStart;
                         if (metrics != null) {
-                            writeMetric(metrics, busId, i + 1, latencyNanos, jitterNanos,
-                                    success, successfulMessages, i + 1,
-                                    System.nanoTime() - batchStart);
+                            writeMetric(metrics, busId, i + 1, messageId, tag, latencyMs,
+                                    jitterMs, archived, receiptValid && delivered == expected,
+                                    expected, delivered,
+                                    archivedMessages, i + 1, elapsedNanos);
                         }
-                        System.out.printf(Locale.ROOT, "sent=%d tag=%s latencyMs=%.3f success=%s%n",
-                                i + 1, tag, latencyNanos / 1_000_000.0, success);
+                        if (!Boolean.getBoolean("benchmark.quiet")) {
+                            System.out.printf(Locale.ROOT,
+                                    "sent=%d tag=%s latencyMs=%.3f archived=%s notifications=%d/%d%n",
+                                    i + 1, tag, latencyMs, archived, delivered, expected);
+                        }
                         if (frequencyMs > 0) {
                             Thread.sleep(frequencyMs);
                         }
@@ -100,15 +159,34 @@ public class Client {
                 }
 
                 double elapsedSeconds = (System.nanoTime() - batchStart) / 1_000_000_000.0;
-                double averageLatencyMs = successfulMessages == 0 ? 0
-                        : totalNanos / 1_000_000.0 / successfulMessages;
-                System.out.printf(Locale.ROOT, "Client summary: bus=%s messages=%d successful=%d successRate=%.4f "
-                                + "averageSendLatencyMs=%.3f throughput=%.2f msg/sec%n",
-                        busId, imageCount, successfulMessages,
-                        (double) successfulMessages / imageCount, averageLatencyMs,
-                        successfulMessages / elapsedSeconds);
-                if (criticalPercentage > 0) {
-                    subscriber.awaitNotification(500);
+                double throughput = elapsedSeconds == 0 ? 0 : archivedMessages / elapsedSeconds;
+                double notificationDeliveryRate = notificationExpected == 0 ? 1
+                        : (double) notificationDelivered / notificationExpected;
+                double notificationMessageSuccessRate =
+                        (double) notificationSuccessfulMessages / imageCount;
+                double jitterStdDevMs = Math.sqrt(latencyM2 / Math.max(1, samples));
+                System.out.printf(Locale.ROOT,
+                        "Client summary: bus=%s messages=%d archived=%d archiveSuccessRate=%.4f "
+                                + "notificationExpected=%d notificationDelivered=%d "
+                                + "notificationDeliveryRate=%.4f "
+                                + "notificationMessageSuccessRate=%.4f generalInterestExpected=%d "
+                                + "generalInterestDelivered=%d criticalAlerts=%d riskAlerts=%d "
+                                + "meanAcknowledgementLatencyMs=%.3f latencyStdDevMs=%.3f "
+                                + "throughput=%.2f msg/sec%n",
+                        busId, imageCount, archivedMessages,
+                        (double) archivedMessages / imageCount, notificationExpected,
+                        notificationDelivered, notificationDeliveryRate,
+                        notificationMessageSuccessRate, generalInterestExpected,
+                        generalInterestDelivered, criticalAlerts, riskAlerts, meanLatencyMs,
+                        jitterStdDevMs, throughput);
+
+                boolean workloadSuccessful = archivedMessages == imageCount
+                        && notificationDelivered == notificationExpected;
+                awaitStartSignal(completionSignalFile);
+                System.out.println("Client complete: bus=" + busId);
+                if (!workloadSuccessful) {
+                    throw new IllegalStateException(
+                            "Workload had archive or notification delivery failures");
                 }
             } finally {
                 try {
@@ -125,11 +203,45 @@ public class Client {
         }
     }
 
-    private static void validateArguments(int imageCount, int frequencyMs, int criticalPercentage) {
-        if (imageCount < 1 || frequencyMs < 0
-                || criticalPercentage < 0 || criticalPercentage > 100) {
+    private static void validateArguments(String busId, int imageCount, int frequencyMs,
+                                          int criticalPercentage, int riskPercentage) {
+        if (busId == null || !busId.matches("[A-Za-z0-9._-]+")
+                || ".".equals(busId) || "..".equals(busId)
+                || imageCount < 1 || frequencyMs < 0
+                || criticalPercentage < 0 || criticalPercentage > 100
+                || riskPercentage < 0 || riskPercentage > 100
+                || criticalPercentage + riskPercentage > 100) {
             throw new IllegalArgumentException(
-                    "imageCount must be positive, frequencyMs non-negative, and criticalPercentage 0-100");
+                    "imageCount must be positive, frequencyMs non-negative, and critical/risk "
+                            + "percentages must be non-negative and total at most 100");
+        }
+    }
+
+    private static String eventTag(int sequence, int count,
+                                   int criticalPercentage, int riskPercentage) {
+        int criticalCount = (int) ((long) count * criticalPercentage / 100);
+        int riskCount = (int) ((long) count * riskPercentage / 100);
+        int generalInterestCount = count - criticalCount - riskCount;
+        if (sequence < generalInterestCount) {
+            return "GENERALINTEREST";
+        }
+        if (sequence < generalInterestCount + riskCount) {
+            return "RISK";
+        }
+        return "CRITICAL";
+    }
+
+    private static void awaitStartSignal(String signalFile) throws IOException, InterruptedException {
+        if (signalFile == null || signalFile.isEmpty()) {
+            return;
+        }
+        Path signal = Paths.get(signalFile);
+        long deadline = System.nanoTime() + 120_000_000_000L;
+        while (!Files.exists(signal)) {
+            if (System.nanoTime() >= deadline) {
+                throw new IOException("Timed out waiting for benchmark start signal: " + signal);
+            }
+            Thread.sleep(25);
         }
     }
 
@@ -145,13 +257,18 @@ public class Client {
     }
 
     private static void writeMetric(BufferedWriter writer, String busId, int sequence,
-                                    long latencyNanos, long jitterNanos, boolean success,
-                                    long successfulMessages, int attemptedMessages, long elapsedNanos)
+                                    String messageId, String tag, double latencyMs,
+                                    double jitterMs, boolean archived, boolean notificationSuccess,
+                                    int expected,
+                                    int delivered, long successfulMessages,
+                                    int attemptedMessages, long elapsedNanos)
             throws IOException {
         double elapsedSeconds = elapsedNanos / 1_000_000_000.0;
         double throughput = elapsedSeconds == 0 ? 0 : successfulMessages / elapsedSeconds;
-        writer.write(String.format(Locale.ROOT, "%s,%d,%.6f,%.6f,%d,%.6f,%.6f", busId, sequence,
-                latencyNanos / 1_000_000.0, jitterNanos / 1_000_000.0, success ? 1 : 0,
+        writer.write(String.format(Locale.ROOT,
+                "%s,%d,%s,%s,%.6f,%.6f,%d,%d,%d,%d,%.6f,%.6f",
+                busId, sequence, messageId, tag, latencyMs, jitterMs,
+                archived ? 1 : 0, expected, delivered, notificationSuccess ? 1 : 0,
                 throughput, (double) successfulMessages / attemptedMessages));
         writer.newLine();
     }

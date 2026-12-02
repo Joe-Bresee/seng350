@@ -35,10 +35,11 @@ Run four sample clients in another terminal:
 ./scripts/run-clients.sh 100 0 50
 ```
 
-The arguments are image count, interval in milliseconds, and critical-event
-percentage. Non-critical images are sent as `GENERALINTEREST`; critical images
-produce targeted `ACTION for <busId>` notifications. General-interest
-notifications are broadcast to all active client observers.
+The arguments are image count, interval in milliseconds, critical-event
+percentage, and optional risk-event percentage. Remaining images are sent as
+`GENERALINTEREST`; critical images produce targeted `ACTION for <busId>`
+notifications, and risk images produce targeted `RISK for <busId>` notifications.
+General-interest notifications are broadcast to all active client observers.
 
 Run the three-client performance experiment (builds the project, starts the
 broker/server, and prints each client's result):
@@ -47,9 +48,11 @@ broker/server, and prints each client's result):
 ./script.sh
 ```
 
-Set `BUS_COUNT`, `IMAGE_COUNT`, `FREQUENCY_MS`, and `CRITICAL_PERCENTAGE` to
-adjust its workload. Logs and archived images are written to unique paths under
-`experiments/` and `storage/`.
+Set `BUS_COUNT`, `IMAGE_COUNT`, `FREQUENCY_MS`, `CRITICAL_PERCENTAGE`, and
+`RISK_PERCENTAGE` to adjust its workload. All clients subscribe before the
+shared start signal and remain subscribed until every client completes, so
+broadcast delivery is measured against the full active bus set. Logs and
+archived images are written to unique paths under `experiments/` and `storage/`.
 
 ## Image archive
 
@@ -67,20 +70,30 @@ Build first, then run the scale harness:
 ```
 
 By default it runs 10, 50, and 100 concurrent buses, each sending 100 images.
-Configure the workload and output paths with environment variables:
+All clients synchronize at a start barrier and remain registered through the
+whole run. Configure the workload and output paths with environment variables:
 
 ```bash
 BUS_COUNTS="10 50 100" RUNS=3 IMAGE_COUNT=200 \
-  CRITICAL_PERCENTAGE=50 OUTPUT_CSV=experiments/benchmark.csv \
+  CRITICAL_PERCENTAGE=50 RISK_PERCENTAGE=10 \
+  OUTPUT_CSV=experiments/benchmark.csv \
+  AGGREGATE_CSV=experiments/benchmark-summary.csv \
   ./scripts/run-benchmark.sh
 ```
 
-The CSV contains one row per attempted image, including bus count, run, bus,
-sequence number, request latency, absolute latency jitter from the preceding
-request, success (`1` or `0`), cumulative per-bus throughput, and cumulative
-success rate. Client and service logs are retained under
-`experiments/benchmark-logs/`; per-client raw metrics are retained in the
-sidecar `*-raw/` directory.
+The raw per-client CSV files contain one row per attempted image, including the
+bus, sequence, event tag, send-to-acknowledgement latency, absolute latency
+jitter from the preceding request, archive result, and expected/delivered
+notification counts. This consolidated raw CSV is the `OUTPUT_CSV`; the
+per-client source CSVs are retained in `RAW_DIR`. Acknowledgement latency uses
+a monotonic client timer and includes server archiving plus synchronous
+observer acknowledgements. The aggregate CSV contains one row per scale/run
+with archive and notification success rates, general-interest broadcast
+delivery ratio, aggregate archived throughput over the measured run duration,
+and mean/p95/population standard deviation for latency and jitter (including
+critical and risk latency breakdowns). The aggregate CSV path is
+`AGGREGATE_CSV`. Client and service logs are retained under
+`experiments/benchmark-logs/`.
 
 The thread-pool experiment harness remains available:
 

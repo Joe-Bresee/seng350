@@ -7,6 +7,7 @@ public class CriticalityProcessor {
 
     public enum EventTag {
         GENERALINTEREST,
+        RISK,
         CRITICAL,
         NORMAL
     }

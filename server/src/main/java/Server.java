@@ -18,10 +18,15 @@ public class Server {
             if (registry == null) {
                 throw new IllegalStateException("BrokerRegistry.Proxy is not configured");
             }
-            ControlCenter controlCenter = new ControlCenter(registry);
+            AlertModelStore alertModel = new AlertModelStore();
+            OCCAlertView alertView = new OCCAlertView();
+            ControlCenter controlCenter = new ControlCenter(registry, alertModel, alertView);
             Demo.NotificationSubjectPrx subject = Demo.NotificationSubjectPrx.uncheckedCast(
                     adapter.add(controlCenter,
                             com.zeroc.Ice.Util.stringToIdentity("NotificationSubject")));
+            adapter.add(controlCenter, com.zeroc.Ice.Util.stringToIdentity("AlertController"));
+            adapter.add(alertModel, com.zeroc.Ice.Util.stringToIdentity("AlertModel"));
+            adapter.add(alertView, com.zeroc.Ice.Util.stringToIdentity("AlertView"));
             adapter.activate();
             registry.registerServer("central", subject);
             try {

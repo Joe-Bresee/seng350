@@ -4,10 +4,13 @@ import java.util.concurrent.TimeUnit;
 
 public class BusNotificationSubscriber implements Demo.BusNotificationObserver {
     private final CountDownLatch notificationReceived = new CountDownLatch(1);
+    private final boolean logNotifications = !Boolean.getBoolean("benchmark.quiet");
 
     @Override
     public void notifyCallback(String message, Current current) {
-        System.out.println("Notification received: " + message);
+        if (logNotifications) {
+            System.out.println("Notification received: " + message);
+        }
         notificationReceived.countDown();
     }
 

@@ -5,10 +5,36 @@ module Demo
 
     struct ImageMessage
     {
+        string messageId;
         string busId;
         string tag;
         string timestamp;
         ImageData image;
+    };
+
+    struct Alert
+    {
+        string messageId;
+        string busId;
+        string tag;
+        string message;
+        string timestamp;
+    };
+    sequence<Alert> AlertSeq;
+
+    struct NotificationReceipt
+    {
+        int expected;
+        int delivered;
+    };
+
+    struct IngestReceipt
+    {
+        string messageId;
+        bool archived;
+        long storedAtEpochMillis;
+        int notificationsExpected;
+        int notificationsDelivered;
     };
 
     interface BusNotificationObserver
@@ -28,7 +54,23 @@ module Demo
         void subscribe(BusNotificationObserver* callback, string busId);
         void unsubscribe(string busId, BusNotificationObserver* callback);
         StringSeq getState();
-        void sendMessage(ImageMessage message);
+        IngestReceipt sendMessage(ImageMessage message);
+    }
+
+    interface AlertModel
+    {
+        void recordAlert(Alert alert);
+        AlertSeq getAlerts();
+    }
+
+    interface AlertView
+    {
+        void displayAlert(Alert alert);
+    }
+
+    interface AlertController
+    {
+        NotificationReceipt handleAlert(Alert alert);
     }
 
     interface BrokerRegistry
