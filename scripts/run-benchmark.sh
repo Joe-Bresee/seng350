@@ -53,9 +53,12 @@ if [[ "$OUTPUT_CSV" == "$AGGREGATE_CSV" ]]; then
 fi
 
 mkdir -p "$(dirname "$OUTPUT_CSV")" "$(dirname "$AGGREGATE_CSV")" "$RAW_DIR" "$LOG_DIR"
+{
 printf 'bus_count,run,bus_id,sequence,message_id,tag,latency_ms,jitter_ms,success,'
 printf 'archive_success,notification_expected,notification_delivered,notification_success,'
-printf 'throughput_msg_per_sec,success_rate,archive_success_rate\n' > "$OUTPUT_CSV"
+printf 'throughput_msg_per_sec,success_rate,archive_success_rate\n'
+} > "$OUTPUT_CSV"
+{
 printf 'bus_count,run,dispatched,archived,archive_success_rate,notifications_expected,'
 printf 'notifications_delivered,notification_success_rate,notification_message_success_rate,'
 printf 'general_interest_expected,'
@@ -64,7 +67,8 @@ printf 'throughput_msg_per_sec,mean_ack_latency_ms,p95_ack_latency_ms,latency_st
 printf 'mean_jitter_ms,p95_jitter_ms,jitter_stddev_ms,'
 printf 'critical_count,critical_mean_ack_latency_ms,critical_p95_ack_latency_ms,'
 printf 'critical_latency_stddev_ms,risk_count,risk_mean_ack_latency_ms,'
-printf 'risk_p95_ack_latency_ms,risk_latency_stddev_ms\n' > "$AGGREGATE_CSV"
+printf 'risk_p95_ack_latency_ms,risk_latency_stddev_ms\n'
+} > "$AGGREGATE_CSV"
 
 broker_pid=""
 server_pid=""
