@@ -182,6 +182,7 @@ public class Client {
 
                 boolean workloadSuccessful = archivedMessages == imageCount
                         && notificationDelivered == notificationExpected;
+                System.out.println("Client workload finished: bus=" + busId);
                 awaitStartSignal(completionSignalFile);
                 System.out.println("Client complete: bus=" + busId);
                 if (!workloadSuccessful) {

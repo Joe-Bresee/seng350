@@ -14,13 +14,23 @@ LOG_DIR="${LOG_DIR:-experiments/script-run-${RUN_ID}}"
 STORAGE_ROOT="${STORAGE_ROOT:-storage/script-run-${RUN_ID}}"
 STARTUP_TIMEOUT_SECONDS="${STARTUP_TIMEOUT_SECONDS:-30}"
 
-if (( IMAGE_COUNT < 1 || FREQUENCY_MS < 0 || BUS_COUNT < 1
-        || CRITICAL_PERCENTAGE < 0 || CRITICAL_PERCENTAGE > 100
-        || RISK_PERCENTAGE < 0 || RISK_PERCENTAGE > 100
-        || CRITICAL_PERCENTAGE + RISK_PERCENTAGE > 100
-        || STARTUP_TIMEOUT_SECONDS < 1 )); then
+if ! [[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ && "$FREQUENCY_MS" =~ ^[0-9]+$ \
+        && "$BUS_COUNT" =~ ^[1-9][0-9]*$ \
+        && "$CRITICAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ \
+        && "$RISK_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ \
+        && "$STARTUP_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] \
+        || (( CRITICAL_PERCENTAGE + RISK_PERCENTAGE > 100 )); then
     echo "IMAGE_COUNT/BUS_COUNT/STARTUP_TIMEOUT_SECONDS must be positive." >&2
     echo "FREQUENCY_MS must be non-negative; critical and risk percentages must total at most 100." >&2
+    exit 2
+fi
+
+if [[ -z "${CLIENT_COMPLETION_TIMEOUT_SECONDS:-}" ]]; then
+    CLIENT_COMPLETION_TIMEOUT_SECONDS=$((IMAGE_COUNT * FREQUENCY_MS / 1000
+        + STARTUP_TIMEOUT_SECONDS + 30))
+fi
+if ! [[ "$CLIENT_COMPLETION_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "CLIENT_COMPLETION_TIMEOUT_SECONDS must be a positive integer." >&2
     exit 2
 fi
 
@@ -56,8 +66,9 @@ wait_for_log() {
     local log_file="$2"
     local expected="$3"
     local description="$4"
+    local timeout="${5:-$STARTUP_TIMEOUT_SECONDS}"
     local elapsed=0
-    while (( elapsed < STARTUP_TIMEOUT_SECONDS )); do
+    while (( elapsed < timeout )); do
         if grep -Fq "$expected" "$log_file"; then
             return 0
         fi
@@ -101,8 +112,8 @@ touch "$start_signal"
 
 for index in $(seq 1 "$BUS_COUNT"); do
     wait_for_log "${client_pids[$((index - 1))]}" \
-        "$LOG_DIR/client-script-${index}.log" "Client complete: bus=script-${index}" \
-        "client script-${index}"
+        "$LOG_DIR/client-script-${index}.log" "Client workload finished: bus=script-${index}" \
+        "client script-${index}" "$CLIENT_COMPLETION_TIMEOUT_SECONDS"
 done
 touch "$completion_signal"
 

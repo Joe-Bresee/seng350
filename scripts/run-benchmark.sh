@@ -26,6 +26,15 @@ if ! [[ "$RUNS" =~ ^[1-9][0-9]*$ && "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ \
     exit 2
 fi
 
+if [[ -z "${CLIENT_COMPLETION_TIMEOUT_SECONDS:-}" ]]; then
+    CLIENT_COMPLETION_TIMEOUT_SECONDS=$((IMAGE_COUNT * FREQUENCY_MS / 1000
+        + STARTUP_TIMEOUT_SECONDS + 300))
+fi
+if ! [[ "$CLIENT_COMPLETION_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "CLIENT_COMPLETION_TIMEOUT_SECONDS must be a positive integer." >&2
+    exit 2
+fi
+
 read -r -a bus_count_values <<< "$BUS_COUNTS"
 if (( ${#bus_count_values[@]} == 0 )); then
     echo "BUS_COUNTS must contain at least one positive integer." >&2
@@ -84,7 +93,8 @@ wait_for_log() {
     local log_file="$2"
     local expected="$3"
     local description="$4"
-    for _ in $(seq 1 "${STARTUP_TIMEOUT_SECONDS:-30}"); do
+    local timeout="${5:-$STARTUP_TIMEOUT_SECONDS}"
+    for _ in $(seq 1 "$timeout"); do
         if grep -Fq "$expected" "$log_file"; then
             return 0
         fi
@@ -145,7 +155,8 @@ for bus_count in "${bus_count_values[@]}"; do
             bus_id="bus-${run}-${index}"
             client_log="$LOG_DIR/client-${bus_count}-${run}-${bus_id}.log"
             wait_for_log "${client_pids[$((index - 1))]}" "$client_log" \
-                "Client complete: bus=${bus_id}" "client ${bus_id}"
+                "Client workload finished: bus=${bus_id}" "client ${bus_id}" \
+                "$CLIENT_COMPLETION_TIMEOUT_SECONDS"
         done
         run_end_ns="$(python3 -c 'import time; print(time.monotonic_ns())')"
         duration_seconds="$(python3 -c \
