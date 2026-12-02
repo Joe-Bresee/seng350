@@ -11,10 +11,9 @@ notifications, MVC subject operations, and a broker service registry.
 
 ## Start the services
 
-Start the broker, then the central server:
+Start the broker and central server together:
 
 ```bash
-java -jar broker/build/libs/broker.jar
 ./scripts/run-server.sh
 ```
 
@@ -40,6 +39,17 @@ The arguments are image count, interval in milliseconds, and critical-event
 percentage. Non-critical images are sent as `GENERALINTEREST`; critical images
 produce targeted `ACTION for <busId>` notifications. General-interest
 notifications are broadcast to all active client observers.
+
+Run the three-client performance experiment (builds the project, starts the
+broker/server, and prints each client's result):
+
+```bash
+./script.sh
+```
+
+Set `BUS_COUNT`, `IMAGE_COUNT`, `FREQUENCY_MS`, and `CRITICAL_PERCENTAGE` to
+adjust its workload. Logs and archived images are written to unique paths under
+`experiments/` and `storage/`.
 
 ## Image archive
 

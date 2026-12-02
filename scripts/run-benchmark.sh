@@ -16,30 +16,59 @@ printf 'bus_count,run,bus_id,sequence,latency_ms,jitter_ms,success,throughput_ms
 
 broker_pid=""
 server_pid=""
+client_pids=()
 cleanup() {
-    for pid in "$server_pid" "$broker_pid"; do
+    for pid in "${client_pids[@]}" "$server_pid" "$broker_pid"; do
         if [[ -n "$pid" ]]; then
             kill "$pid" 2>/dev/null || true
+        fi
+    done
+    for pid in "${client_pids[@]}" "$server_pid" "$broker_pid"; do
+        if [[ -n "$pid" ]]; then
             wait "$pid" 2>/dev/null || true
         fi
     done
+    client_pids=()
     server_pid=""
     broker_pid=""
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+wait_for_log() {
+    local pid="$1"
+    local log_file="$2"
+    local expected="$3"
+    local description="$4"
+    for _ in $(seq 1 "${STARTUP_TIMEOUT_SECONDS:-30}"); do
+        if grep -Fq "$expected" "$log_file"; then
+            return 0
+        fi
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo "$description exited during startup; see $log_file" >&2
+            return 1
+        fi
+        sleep 1
+    done
+    echo "Timed out waiting for $description; see $log_file" >&2
+    return 1
+}
 
 for bus_count in $BUS_COUNTS; do
     for run in $(seq 1 "$RUNS"); do
         java -jar broker/build/libs/broker.jar \
             > "$LOG_DIR/broker-${bus_count}-${run}.log" 2>&1 &
         broker_pid=$!
-        sleep 1
+        wait_for_log "$broker_pid" "$LOG_DIR/broker-${bus_count}-${run}.log" \
+            "Broker registry running" "broker"
 
         storage_root="storage/benchmark-${bus_count}-${run}"
         java -Dstorage.root="$storage_root" -jar server/build/libs/server.jar \
             > "$LOG_DIR/server-${bus_count}-${run}.log" 2>&1 &
         server_pid=$!
-        sleep 2
+        wait_for_log "$server_pid" "$LOG_DIR/server-${bus_count}-${run}.log" \
+            "Control center registered with broker" "central server"
 
         client_pids=()
         raw_files=()
@@ -62,6 +91,7 @@ for bus_count in $BUS_COUNTS; do
             exit "$client_status"
         fi
 
+        client_pids=()
         cleanup
         for raw_file in "${raw_files[@]}"; do
             tail -n +2 "$raw_file" | awk -v count="$bus_count" -v run="$run" \
