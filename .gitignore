@@ -1,7 +1,8 @@
 data/**
 storage/
 experiments/*-raw/
-.gradle/
+.gradle/*
 build/
 client/build/
 server/build/
+.vscode/*

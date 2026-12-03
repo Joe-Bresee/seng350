@@ -18,7 +18,7 @@ fail() {
     exit 2
 }
 
-[[ "$HOST_GROUP" =~ ^[1-4]$ ]] || fail "Usage: $0 <host-group-1..4> <client-host-ip> <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent]"
+[[ "$HOST_GROUP" =~ ^[1-6]$ ]] || fail "Usage: $0 <host-group-1..6> <client-host-ip> <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent]"
 [[ "$CLIENT_HOST" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Provide this machine's reachable IP/hostname as argument 2."
 [[ "$SERVER_HOST" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Provide the server's reachable IP/hostname as argument 3."
 [[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ ]] || fail "image-count must be positive."
@@ -52,8 +52,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for slot in 1 2 3 4 5 6; do
-    client_number=$(((HOST_GROUP - 1) * 6 + slot))
+for slot in 1 2 3 4; do
+    client_number=$(((HOST_GROUP - 1) * 4 + slot))
     bus_id="lab-bus-${client_number}"
     callback_port=$((CLIENT_CALLBACK_BASE_PORT + client_number - 1))
     bus_ids+=("$bus_id")
@@ -68,7 +68,7 @@ for slot in 1 2 3 4 5 6; do
     pids+=("$!")
 done
 
-echo "Started six clients on host group $HOST_GROUP at $CLIENT_HOST."
+echo "Started four clients on host group $HOST_GROUP at $CLIENT_HOST."
 echo "Bus IDs: ${bus_ids[*]}"
 echo "Logs: $LOG_DIR"
 

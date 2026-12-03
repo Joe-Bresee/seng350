@@ -42,8 +42,8 @@ there so each role has its required JAR:
 Use Ubuntu/Linux with Java 17 and the ZeroC Ice Slice compiler installed. Make
 sure the server computer's reachable IP can be contacted from all client and
 display computers. Open TCP `10000` (broker) and `8000` (server) on the server,
-TCP `41000-41023` inbound on the client computers, and TCP `42000-42001`
-inbound on the display computers. Callback ports are assigned uniquely across
+TCP `41000-41023` inbound on the six client computers, and TCP `42000-42001`
+inbound on the display computer. Callback ports are assigned uniquely across
 the 24 buses and two displays. Use each computer's actual reachable lab IP,
 not `localhost`.
 
@@ -52,10 +52,10 @@ not `localhost`.
 On the server computer, leave this running in a terminal:
 
 ```bash
-bash scripts/run-distributed.sh server 10.0.0.10
+bash scripts/run-distributed.sh server 142.104.81.12
 ```
 
-Replace `10.0.0.10` with that machine's reachable IP or hostname. Broker and
+Replace `142.104.81.12` if the server has a different reachable address. Broker and
 server logs and archived images are stored in run-specific directories under
 `experiments/` and `storage/`. Press Ctrl-C in this terminal to stop both
 services after the demonstration.
@@ -66,39 +66,42 @@ Run one command in a terminal on each display computer, from its active
 graphical desktop session:
 
 ```bash
-bash scripts/run-distributed.sh display occ-1 10.0.0.31 10.0.0.10
-bash scripts/run-distributed.sh display occ-2 10.0.0.32 10.0.0.10
+bash scripts/run-distributed.sh display occ-1 142.104.81.11 142.104.81.12
+bash scripts/run-distributed.sh display occ-2 142.104.81.11 142.104.81.12
 ```
 
-Replace the first IP with the respective display computer's address and the
-last IP with the server address. The default callback ports are `42000` for
-`occ-1` and `42001` for `occ-2`. The Java Swing alert window runs locally on
-each operator's desktop; keep both processes running to receive alerts.
+Both display processes run on `142.104.81.11`; the default callback ports are
+`42000` for `occ-1` and `42001` for `occ-2`. The Java Swing alert windows run
+locally on that computer's active desktop session; keep both processes running
+to receive alerts.
 
-### 3. Start six bus simulators on each of four client computers
+### 3. Start four bus simulators on each of six client computers
 
-On each client computer, run the script with its host-group number, its own
-reachable IP, and the server IP:
+On each client computer, run the script with its host-group number, that
+computer's reachable IP, and the server IP:
 
 ```bash
-bash scripts/run-distributed.sh clients 1 10.0.0.21 10.0.0.10
-bash scripts/run-distributed.sh clients 2 10.0.0.22 10.0.0.10
-bash scripts/run-distributed.sh clients 3 10.0.0.23 10.0.0.10
-bash scripts/run-distributed.sh clients 4 10.0.0.24 10.0.0.10
+bash scripts/run-distributed.sh clients 1 142.104.81.10 142.104.81.12
+bash scripts/run-distributed.sh clients 2 142.104.81.9 142.104.81.12
+bash scripts/run-distributed.sh clients 3 142.104.81.8 142.104.81.12
+bash scripts/run-distributed.sh clients 4 142.104.81.7 142.104.81.12
+bash scripts/run-distributed.sh clients 5 142.104.81.6 142.104.81.12
+bash scripts/run-distributed.sh clients 6 142.104.81.5 142.104.81.12
 ```
 
-Each command starts six concurrent simulators and waits until they finish. The
-four host groups use unique IDs `lab-bus-1` through `lab-bus-24`; callback
-ports are `41000-41005`, `41006-41011`, `41012-41017`, and `41018-41023`,
-respectively. Optional arguments after the server IP are image count,
+Each command starts four concurrent simulators and waits until they finish.
+The six host groups use unique IDs `lab-bus-1` through `lab-bus-24`; callback
+ports are `41000-41003`, `41004-41007`, `41008-41011`, `41012-41015`,
+`41016-41019`, and `41020-41023`, respectively. Optional arguments after the
+server IP are image count,
 frequency in milliseconds, critical percentage, and risk percentage. For
 example:
 
 ```bash
-bash scripts/run-distributed.sh clients 1 10.0.0.21 10.0.0.10 200 100 50 10
+bash scripts/run-distributed.sh clients 1 142.104.81.10 142.104.81.12 200 100 50 10
 ```
 
-Each command writes its six client logs to a unique folder under
+Each command writes its four client logs to a unique folder under
 `experiments/`. Run display commands before client commands so both display
 stations are registered before alert broadcasts begin. `scripts/run-lab-server.sh`,
 `scripts/run-lab-clients.sh`, and `scripts/run-lab-display.sh` can also be run
