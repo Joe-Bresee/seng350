@@ -29,68 +29,81 @@ on the server to its reachable address (so the registered service proxy is
 routable), and set it on each client to that client's reachable callback
 address.
 
-## Distributed lab deployment
+## Distributed lab deployment (manual per computer)
 
-The distributed launcher starts the broker and OCC server on the computer where
-you run it, copies the client/display JARs to remote Linux hosts over SSH, starts
-six bus simulators on each of four client hosts, and starts two OCC alert display
-stations. It assumes the project has already been built on the server computer:
+Run the role-specific command directly on each lab computer. No SSH
+orchestration is used. Clone/copy this repository to each machine and build it
+there so each role has its required JAR:
 
 ```bash
 ./gradlew clean build
 ```
 
-Before launching:
+Use Ubuntu/Linux with Java 17 and the ZeroC Ice Slice compiler installed. Make
+sure the server computer's reachable IP can be contacted from all client and
+display computers. Open TCP `10000` (broker) and `8000` (server) on the server,
+TCP `41000-41023` inbound on the client computers, and TCP `42000-42001`
+inbound on the display computers. Callback ports are assigned uniquely across
+the 24 buses and two displays. Use each computer's actual reachable lab IP,
+not `localhost`.
 
-* The server computer must be reachable at its lab-network address, with TCP
-  ports `10000` (broker registry) and `8000` (server) reachable by the clients
-  and display hosts. Allow SSH (usually TCP `22`) from the launcher to every
-  remote host. The default callback ranges are `41000-41023` on the four client
-  hosts and `42000-42001` on the display hosts; change the callback base-port
-  variables below and allow the corresponding ranges if necessary.
-* The four client hosts and two display hosts must run Linux with Java 17 or
-  compatible, accept non-interactive SSH from the server computer, and have
-  `scp`/`bash`. Set up SSH keys and host-key verification before the demo; the
-  launcher does not copy secrets or bypass SSH host-key checks.
-* The OCC display hosts need an active graphical desktop session. The default
-  `OCC_DISPLAY_DISPLAY=:0` assumes the operators are logged into display `:0`.
-  SSH must use the same account as that desktop session, or be given access to
-  its X server. If needed, set `OCC_DISPLAY_XAUTHORITY` to that desktop
-  session's absolute Xauthority file path. The launcher reports display
-  startup failures; check the remote display logs if no window appears.
-* Configure the lab firewall so clients and display stations can connect to
-  the server and broker, and so the server can connect back to each advertised
-  client/display host and callback port. The callback ports are fixed per
-  process to make firewall rules practical. Use unique IPs/hostnames and ensure
-  each host's address is reachable from the server.
+### 1. Start broker and OCC server
 
-Run this command on the server computer, replacing the example addresses:
+On the server computer, leave this running in a terminal:
 
 ```bash
-SERVER_HOST=10.0.0.10 \
-CLIENT_HOSTS="10.0.0.21 10.0.0.22 10.0.0.23 10.0.0.24" \
-OCC_DISPLAY_HOSTS="10.0.0.31 10.0.0.32" \
-SSH_USER=student \
-IMAGE_COUNT=100 FREQUENCY_MS=200 \
-bash scripts/run-distributed.sh
+bash scripts/run-distributed.sh server 10.0.0.10
 ```
 
-The default workload starts 24 unique bus IDs (`bus-1` through `bus-24`), six
-per client host. It starts the two displays as `occ-1` and `occ-2`. The script
-does not rebuild the project. It stages JARs and generated per-host Ice configs
-under `/tmp/seng350-<run-id>` on remote machines. Client and display logs remain
-there; server logs and archived images remain under the local `experiments/`
-and `storage/` run directories printed at startup. Press Ctrl-C in the
-launcher terminal to stop the started remote processes and local services.
+Replace `10.0.0.10` with that machine's reachable IP or hostname. Broker and
+server logs and archived images are stored in run-specific directories under
+`experiments/` and `storage/`. Press Ctrl-C in this terminal to stop both
+services after the demonstration.
 
-Useful overrides include `BUSES_PER_HOST` (currently required to be six),
-`CLIENT_CALLBACK_BASE_PORT`, `DISPLAY_CALLBACK_BASE_PORT`,
-`OCC_DISPLAY_DISPLAY`, `OCC_DISPLAY_XAUTHORITY`, `STARTUP_TIMEOUT_SECONDS`,
-`CLIENT_COMPLETION_TIMEOUT_SECONDS`, `LOG_DIR`, `STORAGE_ROOT`, and
-`REMOTE_ROOT`. Each client advertises its host and assigned callback port in
-its Ice proxy; no client uses `localhost` for callbacks in this deployment.
-The two display processes register dynamically with the broker and receive
-alert events from the OCC server while they are connected.
+### 2. Start the two OCC operator displays
+
+Run one command in a terminal on each display computer, from its active
+graphical desktop session:
+
+```bash
+bash scripts/run-distributed.sh display occ-1 10.0.0.31 10.0.0.10
+bash scripts/run-distributed.sh display occ-2 10.0.0.32 10.0.0.10
+```
+
+Replace the first IP with the respective display computer's address and the
+last IP with the server address. The default callback ports are `42000` for
+`occ-1` and `42001` for `occ-2`. The Java Swing alert window runs locally on
+each operator's desktop; keep both processes running to receive alerts.
+
+### 3. Start six bus simulators on each of four client computers
+
+On each client computer, run the script with its host-group number, its own
+reachable IP, and the server IP:
+
+```bash
+bash scripts/run-distributed.sh clients 1 10.0.0.21 10.0.0.10
+bash scripts/run-distributed.sh clients 2 10.0.0.22 10.0.0.10
+bash scripts/run-distributed.sh clients 3 10.0.0.23 10.0.0.10
+bash scripts/run-distributed.sh clients 4 10.0.0.24 10.0.0.10
+```
+
+Each command starts six concurrent simulators and waits until they finish. The
+four host groups use unique IDs `lab-bus-1` through `lab-bus-24`; callback
+ports are `41000-41005`, `41006-41011`, `41012-41017`, and `41018-41023`,
+respectively. Optional arguments after the server IP are image count,
+frequency in milliseconds, critical percentage, and risk percentage. For
+example:
+
+```bash
+bash scripts/run-distributed.sh clients 1 10.0.0.21 10.0.0.10 200 100 50 10
+```
+
+Each command writes its six client logs to a unique folder under
+`experiments/`. Run display commands before client commands so both display
+stations are registered before alert broadcasts begin. `scripts/run-lab-server.sh`,
+`scripts/run-lab-clients.sh`, and `scripts/run-lab-display.sh` can also be run
+directly with the same arguments; `run-distributed.sh` is a short role
+dispatcher.
 
 Run four sample clients in another terminal:
 
