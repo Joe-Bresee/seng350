@@ -52,6 +52,8 @@ not `localhost`.
 On the server computer, leave this running in a terminal:
 
 ```bash
+LOG_DIR=experiments/lab-demo-1/server \
+STORAGE_ROOT=storage/lab-demo-1 \
 bash scripts/run-distributed.sh server 142.104.81.12
 ```
 
@@ -66,7 +68,9 @@ Run one command in a terminal on each display computer, from its active
 graphical desktop session:
 
 ```bash
+LOG_DIR=experiments/lab-demo-1/occ-1 \
 bash scripts/run-distributed.sh display occ-1 142.104.81.11 142.104.81.12
+LOG_DIR=experiments/lab-demo-1/occ-2 \
 bash scripts/run-distributed.sh display occ-2 142.104.81.11 142.104.81.12
 ```
 
@@ -81,12 +85,12 @@ On each client computer, run the script with its host-group number, that
 computer's reachable IP, and the server IP:
 
 ```bash
-bash scripts/run-distributed.sh clients 1 142.104.81.10 142.104.81.12
-bash scripts/run-distributed.sh clients 2 142.104.81.9 142.104.81.12
-bash scripts/run-distributed.sh clients 3 142.104.81.8 142.104.81.12
-bash scripts/run-distributed.sh clients 4 142.104.81.7 142.104.81.12
-bash scripts/run-distributed.sh clients 5 142.104.81.6 142.104.81.12
-bash scripts/run-distributed.sh clients 6 142.104.81.5 142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-10 bash scripts/run-distributed.sh clients 1 142.104.81.10 142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-9  bash scripts/run-distributed.sh clients 2 142.104.81.9  142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-8  bash scripts/run-distributed.sh clients 3 142.104.81.8  142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-7  bash scripts/run-distributed.sh clients 4 142.104.81.7  142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-6  bash scripts/run-distributed.sh clients 5 142.104.81.6  142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-5  bash scripts/run-distributed.sh clients 6 142.104.81.5  142.104.81.12
 ```
 
 Each command starts four concurrent simulators and waits until they finish.
