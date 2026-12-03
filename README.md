@@ -112,6 +112,86 @@ stations are registered before alert broadcasts begin. `scripts/run-lab-server.s
 directly with the same arguments; `run-distributed.sh` is a short role
 dispatcher.
 
+### Distributed performance benchmark and report data
+
+The manual `clients` command above is for the live demonstration. For measured
+10/50/100-bus runs, use the distributed benchmark coordinator and worker mode
+instead. It requires the server, both OCC displays, and all six client
+computers to have the project files built. All nine processes must be able to
+see a **shared writable directory at the exact same absolute path**; this
+directory carries the start barrier, per-client CSV files, completion
+signals, and display host metadata. Use a fresh directory for each experiment.
+
+On the server, define and create the shared directory once:
+
+```bash
+SESSION_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a
+mkdir -p "$SESSION_DIR"
+```
+
+In one server terminal, start the broker and server:
+
+```bash
+LOG_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a/metadata/server \
+bash scripts/run-distributed.sh server 142.104.81.12
+```
+
+On the OCC computer, use separate terminals for the two display processes:
+
+```bash
+LOG_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a/metadata/display-occ-1 \
+bash scripts/run-distributed.sh display occ-1 142.104.81.11 142.104.81.12
+LOG_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a/metadata/display-occ-2 \
+bash scripts/run-distributed.sh display occ-2 142.104.81.11 142.104.81.12
+```
+
+Replace `/shared/seng350/experiments` in these commands with the common mount
+path. Then, in another server terminal, start the coordinator:
+
+```bash
+SESSION_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a
+BUS_COUNTS="10 50 100" RUNS=3 IMAGE_COUNT=100 FREQUENCY_MS=0 \
+CRITICAL_PERCENTAGE=50 RISK_PERCENTAGE=10 \
+bash scripts/run-distributed.sh benchmark-controller 142.104.81.12 "$SESSION_DIR"
+```
+
+The coordinator writes its configuration and waits for six client workers.
+While it waits, run one worker command on each client computer:
+
+```bash
+bash scripts/run-distributed.sh benchmark-clients 1 142.104.81.10 142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
+bash scripts/run-distributed.sh benchmark-clients 2 142.104.81.9  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
+bash scripts/run-distributed.sh benchmark-clients 3 142.104.81.8  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
+bash scripts/run-distributed.sh benchmark-clients 4 142.104.81.7  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
+bash scripts/run-distributed.sh benchmark-clients 5 142.104.81.6  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
+bash scripts/run-distributed.sh benchmark-clients 6 142.104.81.5  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
+```
+
+Replace `/shared/seng350/experiments` with the common shared mount path. The
+coordinator evenly distributes each scale across the six hosts, waits until
+every assigned client is registered, releases all clients using a shared start
+barrier, then waits for all workloads before measuring duration. It repeats
+each scale for `RUNS` rounds. Defaults are 10, 50, and 100 clients, 3 runs,
+100 images per bus, zero interval (burst load), 50% critical, and 10% risk.
+Set the same workload options only on the coordinator; workers read the
+generated shared configuration.
+
+Each client host uses a unique callback port block. With the defaults, group
+1 uses `41000-41031`, group 2 `41032-41063`, group 3 `41064-41095`, group 4
+`41096-41127`, group 5 `41128-41159`, and group 6 `41160-41191`. Allow these
+ports inbound on the respective client computers and allow server egress to
+them. The two display callback ports remain `42000` and `42001`.
+
+The session directory contains per-message `raw.csv`, per-run `summary.csv`,
+`allocation.csv`, worker/server CPU and memory metadata, display host metadata,
+per-client logs, and a `report/` folder. The workbook contains numeric raw
+results, run summaries, scale means, host allocation, and embedded charts for
+throughput, critical p95 acknowledgement latency, latency standard deviation
+(the specification's jitter measure), and archive/general-interest success
+rates. Separate SVG versions of those graphs are included as well. Use these
+files for the technical report and preserve the session directory as the raw
+benchmark dataset.
+
 Run four sample clients in another terminal:
 
 ```bash
@@ -173,8 +253,11 @@ a monotonic client timer and includes server archiving plus synchronous
 observer acknowledgements. The aggregate CSV contains one row per scale/run
 with archive and notification success rates, general-interest broadcast
 delivery ratio, aggregate archived throughput over the measured run duration,
-and mean/p95/population standard deviation for latency and jitter (including
-critical and risk latency breakdowns). The aggregate CSV path is
+and mean/p95/population standard deviation for acknowledgement latency
+(including critical and risk latency breakdowns). Mean and p95 `jitter_ms`
+represent the absolute change from the preceding acknowledgement latency;
+`jitter_stddev_ms` is the population standard deviation of acknowledgement
+latency, matching the report's jitter measure. The aggregate CSV path is
 `AGGREGATE_CSV`. Client and service logs are retained under
 `experiments/benchmark-logs/`.
 

@@ -84,6 +84,13 @@ def rate(successes, expected):
     return successes / expected if expected else 1.0
 
 
+def ensure_csv_header(path, fields):
+    if not path.exists() or path.stat().st_size == 0:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", newline="", encoding="utf-8") as output_file:
+            csv.writer(output_file).writerow(fields)
+
+
 def read_samples(paths, expected_per_client):
     samples = []
     seen_messages = set()
@@ -187,7 +194,7 @@ def main():
             "latency_stddev_ms": statistics.pstdev(latencies) if latencies else 0.0,
             "mean_jitter_ms": statistics.mean(jitters) if jitters else 0.0,
             "p95_jitter_ms": percentile95(jitters),
-            "jitter_stddev_ms": statistics.pstdev(jitters) if jitters else 0.0,
+            "jitter_stddev_ms": statistics.pstdev(latencies) if latencies else 0.0,
             "critical_count": len(critical_latencies),
             "critical_mean_ack_latency_ms": (
                 statistics.mean(critical_latencies) if critical_latencies else 0.0
@@ -205,6 +212,8 @@ def main():
                 statistics.pstdev(risk_latencies) if risk_latencies else 0.0
             ),
         }
+        ensure_csv_header(arguments.raw_output, COMBINED_RAW_FIELDS)
+        ensure_csv_header(arguments.summary_output, SUMMARY_FIELDS)
         with arguments.raw_output.open("a", newline="", encoding="utf-8") as output_file:
             writer = csv.DictWriter(output_file, fieldnames=COMBINED_RAW_FIELDS)
             for sample in samples:

@@ -27,6 +27,18 @@ display_jar="$ROOT_DIR/display/build/libs/display.jar"
 [[ -f "$display_jar" ]] || fail "Missing $display_jar; build on this machine first with ./gradlew build."
 [[ -n "${DISPLAY:-}" ]] || fail "No DISPLAY is set. Run from the OCC operator's active graphical session."
 mkdir -p "$LOG_DIR"
+{
+    echo "station=$DISPLAY_ID"
+    echo "client_ip=$DISPLAY_HOST"
+    echo "hostname=$(hostname -f 2>/dev/null || hostname)"
+    echo "captured_at=$(date --iso-8601=seconds 2>/dev/null || date)"
+    echo "logical_cpu_count=$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc)"
+    lscpu 2>/dev/null | grep -E '^(Model name|CPU\(s\)|Thread|Core|Socket|NUMA node|Architecture):' || true
+    free -b 2>/dev/null | awk '/^Mem:/ { print "memory_bytes="$2 }'
+    echo "java_version:"
+    java -version 2>&1
+    echo "os=$(uname -a)"
+} > "$LOG_DIR/display-host.txt"
 display_config="$LOG_DIR/display.cfg"
 printf 'BrokerRegistry.Proxy = BrokerRegistry: tcp -h %s -p 10000\nIce.Default.Host = %s\nIce.MessageSizeMax=10000\n' \
     "$SERVER_HOST" "$DISPLAY_HOST" > "$display_config"
