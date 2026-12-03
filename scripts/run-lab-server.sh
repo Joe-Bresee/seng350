@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVER_HOST="${1:-}"
+SERVER_HOST="${1:-142.108.81.12}"
 RUN_ID="${RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
 LOG_DIR="${LOG_DIR:-$ROOT_DIR/experiments/lab-server-$RUN_ID}"
 STORAGE_ROOT="${STORAGE_ROOT:-$ROOT_DIR/storage/lab-$RUN_ID}"

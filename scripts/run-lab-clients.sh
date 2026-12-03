@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOST_GROUP="${1:-}"
-CLIENT_HOST="${2:-}"
-SERVER_HOST="${3:-}"
+CLIENT_HOST="${2:-142.108.81.10}"
+SERVER_HOST="${3:-142.108.81.12}"
 IMAGE_COUNT="${4:-100}"
 FREQUENCY_MS="${5:-200}"
 CRITICAL_PERCENTAGE="${6:-50}"
