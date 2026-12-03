@@ -46,8 +46,9 @@ public class Client {
             }
 
             BusNotificationSubscriber subscriber = new BusNotificationSubscriber();
+            String callbackEndpoint = callbackEndpoint();
             ObjectAdapter adapter = communicator.createObjectAdapterWithEndpoints(
-                    "Callback", "tcp -p 0");
+                    "Callback", callbackEndpoint);
             ObjectPrx objectPrx = adapter.add(
                     subscriber, Util.stringToIdentity("BusNotificationSubscriber"));
             adapter.activate();
@@ -216,6 +217,28 @@ public class Client {
                     "imageCount must be positive, frequencyMs non-negative, and critical/risk "
                             + "percentages must be non-negative and total at most 100");
         }
+    }
+
+    private static String callbackEndpoint() {
+        String portValue = System.getProperty("client.callback.port");
+        String host = System.getProperty("client.callback.host");
+        if (portValue == null) {
+            return "tcp -p 0";
+        }
+        int port;
+        try {
+            port = Integer.parseInt(portValue);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("client.callback.port must be a valid port", exception);
+        }
+        if (port < 1 || port > 65535) {
+            throw new IllegalArgumentException("client.callback.port must be between 1 and 65535");
+        }
+        if (host == null || host.isBlank() || !host.matches("[A-Za-z0-9._-]+")) {
+            throw new IllegalArgumentException(
+                    "client.callback.host must be set to a reachable host when using a fixed port");
+        }
+        return "tcp -h " + host + " -p " + port;
     }
 
     private static String eventTag(int sequence, int count,

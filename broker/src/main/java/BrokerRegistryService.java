@@ -2,6 +2,8 @@ import com.zeroc.Ice.Current;
 import Demo.BusNotificationObserverPrx;
 import Demo.BrokerRegistry;
 import Demo.ClientRegistration;
+import Demo.DisplayRegistration;
+import Demo.AlertViewPrx;
 import Demo.NotificationSubjectPrx;
 
 import java.util.Map;
@@ -10,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class BrokerRegistryService implements BrokerRegistry {
     private final Map<String, NotificationSubjectPrx> servers = new ConcurrentHashMap<>();
     private final Map<String, BusNotificationObserverPrx> clients = new ConcurrentHashMap<>();
+    private final Map<String, AlertViewPrx> displays = new ConcurrentHashMap<>();
 
     @Override
     public void registerServer(String serverId, NotificationSubjectPrx service, Current current) {
@@ -64,6 +67,32 @@ public class BrokerRegistryService implements BrokerRegistry {
                 .sorted(Map.Entry.comparingByKey())
                 .map(entry -> new ClientRegistration(entry.getKey(), entry.getValue()))
                 .toArray(ClientRegistration[]::new);
+    }
+
+    @Override
+    public void registerDisplay(String displayId, AlertViewPrx view, Current current) {
+        requireId(displayId, "display");
+        if (view == null) {
+            throw new IllegalArgumentException("Display proxy cannot be null");
+        }
+        displays.put(displayId, view);
+        System.out.println("Registered OCC display: " + displayId);
+    }
+
+    @Override
+    public void unregisterDisplay(String displayId, AlertViewPrx view, Current current) {
+        requireId(displayId, "display");
+        displays.computeIfPresent(displayId, (ignored, registered) ->
+                registered.equals(view) ? null : registered);
+        System.out.println("Unregistered OCC display: " + displayId);
+    }
+
+    @Override
+    public DisplayRegistration[] listDisplays(Current current) {
+        return displays.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> new DisplayRegistration(entry.getKey(), entry.getValue()))
+                .toArray(DisplayRegistration[]::new);
     }
 
     private static void requireId(String id, String type) {

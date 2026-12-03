@@ -68,6 +68,13 @@ module Demo
         void displayAlert(Alert alert);
     }
 
+    struct DisplayRegistration
+    {
+        string displayId;
+        AlertView* view;
+    };
+    sequence<DisplayRegistration> DisplayRegistrationSeq;
+
     interface AlertController
     {
         NotificationReceipt handleAlert(Alert alert);
@@ -82,5 +89,8 @@ module Demo
         void registerClient(string busId, BusNotificationObserver* observer);
         void unregisterClient(string busId, BusNotificationObserver* observer);
         ClientRegistrationSeq listClients();
+        void registerDisplay(string displayId, AlertView* view);
+        void unregisterDisplay(string displayId, AlertView* view);
+        DisplayRegistrationSeq listDisplays();
     }
 }

@@ -66,6 +66,15 @@ jobs:
             echo "Expected $expected_images archived images, found $actual_images" >&2
             exit 1
           fi
+          for station in occ-ci-1 occ-ci-2; do
+            display_log="$LOG_DIR/display-${station}.log"
+            grep -Fq "OCC display ready: station=${station}" "$display_log"
+            alert_count=$(grep -Fc "OCC operator alert:" "$display_log")
+            if [[ "$alert_count" -ne "$((BUS_COUNT * IMAGE_COUNT))" ]]; then
+              echo "Expected $((BUS_COUNT * IMAGE_COUNT)) alerts at ${station}, found ${alert_count}" >&2
+              exit 1
+            fi
+          done
 
       - name: Run 10/50/100-bus scale benchmark
         env:

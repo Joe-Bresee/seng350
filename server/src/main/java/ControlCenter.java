@@ -2,6 +2,7 @@ import com.zeroc.Ice.Current;
 import Demo.BrokerRegistryPrx;
 import Demo.BusNotificationObserverPrx;
 import Demo.ClientRegistration;
+import Demo.DisplayRegistration;
 
 import java.io.IOException;
 import java.nio.file.Paths;
@@ -81,6 +82,7 @@ public class ControlCenter implements Demo.NotificationSubject {
     private Demo.NotificationReceipt handleAlert(Demo.Alert alert) {
         alertModel.record(alert);
         alertView.displayAlert(alert, null);
+        notifyDisplays(alert);
 
         if ("GENERALINTEREST".equals(alert.tag)) {
             return notifyClients("GENERALINTEREST from " + alert.busId, null);
@@ -92,6 +94,33 @@ public class ControlCenter implements Demo.NotificationSubject {
             return notifyClients("RISK for " + alert.busId, alert.busId);
         }
         throw new IllegalArgumentException("Unsupported alert tag: " + alert.tag);
+    }
+
+    private void notifyDisplays(Demo.Alert alert) {
+        for (DisplayRegistration display : registry.listDisplays()) {
+            try {
+                display.view.displayAlertAsync(alert)
+                        .get(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                System.err.println("Interrupted notifying OCC display " + display.displayId);
+                return;
+            } catch (java.util.concurrent.ExecutionException | TimeoutException
+                     | RuntimeException exception) {
+                System.err.println("Unable to notify OCC display " + display.displayId + ": "
+                        + exception.getMessage());
+                removeUnreachableDisplay(display);
+            }
+        }
+    }
+
+    private void removeUnreachableDisplay(DisplayRegistration display) {
+        try {
+            registry.unregisterDisplay(display.displayId, display.view);
+        } catch (RuntimeException exception) {
+            System.err.println("Unable to remove unreachable OCC display " + display.displayId + ": "
+                    + exception.getMessage());
+        }
     }
 
     private Demo.NotificationReceipt notifyClients(String message, String targetBusId) {

@@ -43,15 +43,16 @@ rm -f "$start_signal" "$completion_signal"
 broker_pid=""
 server_pid=""
 client_pids=()
+display_pids=()
 
 cleanup() {
     local pid
-    for pid in "${client_pids[@]}" "$server_pid" "$broker_pid"; do
+    for pid in "${client_pids[@]}" "${display_pids[@]}" "$server_pid" "$broker_pid"; do
         if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
             kill "$pid" 2>/dev/null || true
         fi
     done
-    for pid in "${client_pids[@]}" "$server_pid" "$broker_pid"; do
+    for pid in "${client_pids[@]}" "${display_pids[@]}" "$server_pid" "$broker_pid"; do
         if [[ -n "$pid" ]]; then
             wait "$pid" 2>/dev/null || true
         fi
@@ -92,6 +93,17 @@ java -Dstorage.root="$STORAGE_ROOT" -jar server/build/libs/server.jar \
 server_pid=$!
 wait_for_log "$server_pid" "$LOG_DIR/server.log" \
     "Control center registered with broker" "central server"
+
+for display_id in occ-ci-1 occ-ci-2; do
+    java -Djava.awt.headless=true -jar display/build/libs/display.jar "$display_id" \
+        > "$LOG_DIR/display-${display_id}.log" 2>&1 &
+    display_pids+=("$!")
+done
+for index in 1 2; do
+    display_id="occ-ci-${index}"
+    wait_for_log "${display_pids[$((index - 1))]}" "$LOG_DIR/display-${display_id}.log" \
+        "OCC display ready: station=${display_id}" "OCC display ${display_id}"
+done
 
 echo "Running $BUS_COUNT clients; logs: $LOG_DIR"
 for index in $(seq 1 "$BUS_COUNT"); do
