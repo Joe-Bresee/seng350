@@ -47,14 +47,14 @@ inbound on the display computer. Callback ports are assigned uniquely across
 the 24 buses and two displays. Use each computer's actual reachable lab IP,
 not `localhost`.
 
-### 1. Start broker and OCC server
+### 1. Start the server
 
 On the server computer, leave this running in a terminal:
 
 ```bash
 LOG_DIR=experiments/lab-demo-1/server \
 STORAGE_ROOT=storage/lab-demo-1 \
-bash scripts/run-distributed.sh server 142.104.81.12
+bash scripts/run-lab-server.sh 142.104.81.12
 ```
 
 Replace `142.104.81.12` if the server has a different reachable address. Broker and
@@ -62,55 +62,53 @@ server logs and archived images are stored in run-specific directories under
 `experiments/` and `storage/`. Press Ctrl-C in this terminal to stop both
 services after the demonstration.
 
-### 2. Start the two OCC operator displays
+### 2. Start both OCC displays
 
-Run one command in a terminal on each display computer, from its active
-graphical desktop session:
+On the single OCC display computer, run each command in its own terminal from
+the active graphical desktop session:
 
 ```bash
 LOG_DIR=experiments/lab-demo-1/occ-1 \
-bash scripts/run-distributed.sh display occ-1 142.104.81.11 142.104.81.12
+bash scripts/run-lab-display.sh occ-1 142.104.81.11 142.104.81.12
 LOG_DIR=experiments/lab-demo-1/occ-2 \
-bash scripts/run-distributed.sh display occ-2 142.104.81.11 142.104.81.12
+bash scripts/run-lab-display.sh occ-2 142.104.81.11 142.104.81.12
 ```
 
 Both display processes run on `142.104.81.11`; the default callback ports are
-`42000` for `occ-1` and `42001` for `occ-2`. The Java Swing alert windows run
-locally on that computer's active desktop session; keep both processes running
-to receive alerts.
+`42000` for `occ-1` and `42001` for `occ-2`. Keep both terminals running to
+receive alerts.
 
-### 3. Start four bus simulators on each of six client computers
+### 3. Start clients on each of the six client computers
 
-On each client computer, run the script with its host-group number, that
-computer's reachable IP, and the server IP:
+Run exactly one command on each client computer, using its host-group number,
+reachable IP, and the server IP:
 
 ```bash
-LOG_DIR=experiments/lab-demo-1/clients-10 bash scripts/run-distributed.sh clients 1 142.104.81.10 142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-9  bash scripts/run-distributed.sh clients 2 142.104.81.9  142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-8  bash scripts/run-distributed.sh clients 3 142.104.81.8  142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-7  bash scripts/run-distributed.sh clients 4 142.104.81.7  142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-6  bash scripts/run-distributed.sh clients 5 142.104.81.6  142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-5  bash scripts/run-distributed.sh clients 6 142.104.81.5  142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-10 bash scripts/run-lab-clients.sh 1 142.104.81.10 142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-9  bash scripts/run-lab-clients.sh 2 142.104.81.9  142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-8  bash scripts/run-lab-clients.sh 3 142.104.81.8  142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-7  bash scripts/run-lab-clients.sh 4 142.104.81.7  142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-6  bash scripts/run-lab-clients.sh 5 142.104.81.6  142.104.81.12
+LOG_DIR=experiments/lab-demo-1/clients-5  bash scripts/run-lab-clients.sh 6 142.104.81.5  142.104.81.12
 ```
 
-Each command starts four concurrent simulators and waits until they finish.
-The six host groups use unique IDs `lab-bus-1` through `lab-bus-24`; callback
-ports are `41000-41003`, `41004-41007`, `41008-41011`, `41012-41015`,
-`41016-41019`, and `41020-41023`, respectively. Optional arguments after the
-server IP are image count,
-frequency in milliseconds, critical percentage, and risk percentage. For
-example:
+Each command starts four concurrent bus instances, for 24 total across the six
+machines, and waits until they finish. The groups use unique IDs `lab-bus-1`
+through `lab-bus-24`; callback port ranges are `41000-41003`, `41004-41007`,
+`41008-41011`, `41012-41015`, `41016-41019`, and `41020-41023`, respectively.
+Optional arguments after the server IP are image count, frequency in
+milliseconds, critical percentage, and risk percentage. For example:
 
 ```bash
-bash scripts/run-distributed.sh clients 1 142.104.81.10 142.104.81.12 200 100 50 10
+bash scripts/run-lab-clients.sh 1 142.104.81.10 142.104.81.12 200 100 50 10
 ```
 
 Each command writes its four client logs to a unique folder under
-`experiments/`. Run display commands before client commands so both display
-stations are registered before alert broadcasts begin. `scripts/run-lab-server.sh`,
-`scripts/run-lab-clients.sh`, and `scripts/run-lab-display.sh` can also be run
-directly with the same arguments; `run-distributed.sh` is a short role
-dispatcher.
+`experiments/`. Start both display processes before running the six client
+commands so both display stations are registered before alert broadcasts
+begin. The live system needs no startup controller: run one server command,
+two display commands on the OCC computer, and one client command on each of the
+six client computers.
 
 ### Distributed performance benchmark and report data
 
