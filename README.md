@@ -22,7 +22,7 @@ required JARs are present:
 
 Use Ubuntu/Linux with Java 17 and the ZeroC Ice Slice compiler installed.
 Ensure the hostnames resolve between lab machines and allow TCP `10000` and
-`8000` on the server, `41000-41023` on the clients, and `42000-42001` on the
+`8000` on the server, `41000-41599` on the clients, and `42000-42001` on the
 OCC machine. The scripts use the lab hostnames as the Ice callback and server
 addresses.
 
@@ -84,10 +84,7 @@ From your local terminal (not inside SSH), paste this block to create a tmux
 session with six panes and connect each pane to a client:
 
 ```bash
-# create 4 panes
 tmux kill-session -t lab-clients 2>/dev/null; tmux new-session -d -s lab-clients; for i in {1..5}; do tmux split-window -t lab-clients:0; done; tmux select-layout -t lab-clients:0 tiled; tmux attach-session -t lab-clients
-# create 2 more panes
-tmux split-window -t lab-clients:0 && tmux split-window -t lab-clients:0 && tmux select-layout -t lab-clients:0 tiled
 # synchronize-panes
 ctrl+b, then :, 'setw synchronize-panes on', enter.
 ```
@@ -101,41 +98,57 @@ cd /path/to/seng350 (SENG350/final_project/seng350)
 ```
 
 Then type and submit the client command once. Hostname detection picks the
-right group (machine 7 is group 1 through machine 2 as group 6):
+right group (machine 7 is group 1 through machine 2 as group 6). By default,
+each host starts four clients (24 total):
 
 ```bash
-RUN_ID=TEST_RUN bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
+RUN_ID=TEST_RUN TOTAL_BUS=10 bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
 ```
 
 The options are server hostname, image count, frequency in milliseconds,
 critical-event percentage, and risk-event percentage. All six hosts use those
-same workload settings. Each host starts four concurrent instances, for 24
-total, with unique IDs `lab-bus-1` through `lab-bus-24` and callback ports
-`41000-41023`. The six commands run independently and wait for their own four
-clients to finish. Start the server and both OCC displays before launching
-the client command so the service and alert observers are ready. When finished,
-leave tmux with `Ctrl-b` then `d` (detach); reconnect later with
+same workload settings. Set `NUM_BUS` to choose a per-host client count (1-100),
+or set `TOTAL_BUS` on all six hosts to distribute an exact fleet size as evenly
+as possible. For exact 10-, 50-, and 100-bus runs, use `TOTAL_BUS=10`,
+`TOTAL_BUS=50`, or `TOTAL_BUS=100`; the per-host allocations are 2/2/2/2/1/1,
+9/9/8/8/8/8, and 17/17/17/17/16/16 in host-group order. Setting `NUM_BUS=2`
+on every host instead starts 12 buses, not 10. `NUM_BUS` and `TOTAL_BUS` are
+mutually exclusive. Groups assigned zero buses exit normally.
+
+Each client has a unique ID `lab-bus-g<group>-<slot>` and a fixed callback port
+in its host group's 100-port block (`41000-41599` by default), so varying
+counts does not collide across hosts. Start the server and both OCC displays
+before launching the client commands so the service and alert observers are
+ready. When finished, leave tmux with `Ctrl-b` then `d` (detach); reconnect later with
 `tmux attach-session -t lab-clients`.
 
 Each client also writes a per-message metrics CSV under
 `experiments/<RUN_ID>/<hostname>/clients-group-<group>/raw-metrics/`. After all
-six client commands finish, collect and aggregate the 24 CSVs from a machine
-with SSH/SCP access to the client hosts. Supply the measured fleet-wide test
-duration (from the first client workload starting until the last one finishes):
+six client commands finish, collect and aggregate the CSVs from a machine with
+SSH/SCP access to the client hosts. Supply the same `TOTAL_BUS` (or a matching
+explicit `BUS_COUNTS` distribution) used for the clients, plus the measured
+fleet-wide test duration (from the first client workload starting until the
+last one finishes):
 
 ```bash
 RUN_ID=20261204-150000
-IMAGE_COUNT=100 bash scripts/collect-lab-benchmark.sh "$RUN_ID" 24.7
+TOTAL_BUS=24 IMAGE_COUNT=100 bash scripts/collect-lab-benchmark.sh "$RUN_ID" 24.7
 ```
 
-The collector uses the six documented client hostnames by default. Set
+For a 10-bus run, use `TOTAL_BUS=10` both when starting clients and when
+collecting. If clients were started with explicit per-host `NUM_BUS` values,
+set the matching six counts in `BUS_COUNTS`, for example
+`BUS_COUNTS=2,2,2,2,1,1`. The collector uses the six documented client hostnames
+by default. Set
 `REMOTE_PROJECT_DIR` if the project is checked out at a different absolute path
 on the remote hosts; set `IMAGE_COUNT` if the clients sent a different number
 of images. Alternatively, pass six client hostnames after the duration. The
-collector downloads all 24 per-client metric CSVs, validates the new CSV
+collector downloads the expected per-client metric CSVs, validates the CSV
 columns and sample counts, and writes combined raw data, aggregate metrics,
 host allocation, and report artifacts under
 `experiments/<RUN_ID>/aggregate/`. Preserve the original per-host logs and CSVs
 as benchmark evidence as well.
 
-### 4. Collect data logs and plots by running bash `scripts/collect-lab-benchmark.sh`.
+### 4. Collect benchmark logs and plots
+
+See `testing_harness.md` for additional testing guidance.

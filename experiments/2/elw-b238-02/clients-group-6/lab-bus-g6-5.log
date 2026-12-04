@@ -1,0 +1,6 @@
+Exception in thread "main" com.zeroc.Ice.ConnectTimeoutException
+	at com.zeroc.IceInternal.OutgoingAsync.waitForResponseOrUserEx(OutgoingAsync.java:140)
+	at com.zeroc.IceInternal.OutgoingAsync.waitForResponse(OutgoingAsync.java:112)
+	at Demo.NotificationSubjectPrx.subscribe(NotificationSubjectPrx.java:27)
+	at Demo.NotificationSubjectPrx.subscribe(NotificationSubjectPrx.java:22)
+	at Client.main(Client.java:60)

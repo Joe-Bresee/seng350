@@ -30,6 +30,38 @@ for host in "${CLIENT_HOSTS[@]}"; do
     [[ "$host" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid client hostname: $host"
 done
 
+TOTAL_BUS="${TOTAL_BUS:-}"
+BUS_COUNTS="${BUS_COUNTS:-}"
+if [[ -n "$TOTAL_BUS" && -n "$BUS_COUNTS" ]]; then
+    fail "Set either TOTAL_BUS or BUS_COUNTS, not both."
+fi
+if [[ -n "$TOTAL_BUS" ]]; then
+    [[ "$TOTAL_BUS" =~ ^[1-9][0-9]*$ ]] || fail "TOTAL_BUS must be a positive integer."
+    (( TOTAL_BUS <= 600 )) || fail "TOTAL_BUS cannot exceed 600."
+    per_group=$((TOTAL_BUS / 6))
+    remainder=$((TOTAL_BUS % 6))
+    BUS_COUNTS=""
+    for group in {1..6}; do
+        count="$per_group"
+        (( group <= remainder )) && ((count += 1))
+        BUS_COUNTS+="${BUS_COUNTS:+,}$count"
+    done
+elif [[ -z "$BUS_COUNTS" ]]; then
+    BUS_COUNTS="4,4,4,4,4,4"
+fi
+IFS=',' read -r -a GROUP_BUS_COUNTS <<< "$BUS_COUNTS"
+(( ${#GROUP_BUS_COUNTS[@]} == 6 )) || fail "BUS_COUNTS must contain six comma-separated counts in host-group order."
+EXPECTED_BUS_COUNT=0
+for count in "${GROUP_BUS_COUNTS[@]}"; do
+    [[ "$count" =~ ^(0|[1-9][0-9]*)$ ]] || fail "BUS_COUNTS entries must be non-negative integers."
+    (( count <= 100 )) || fail "BUS_COUNTS entries cannot exceed 100."
+    EXPECTED_BUS_COUNT=$((EXPECTED_BUS_COUNT + count))
+done
+(( EXPECTED_BUS_COUNT > 0 )) || fail "At least one client must be expected."
+if [[ -n "$TOTAL_BUS" && "$EXPECTED_BUS_COUNT" != "$TOTAL_BUS" ]]; then
+    fail "Internal TOTAL_BUS allocation mismatch."
+fi
+
 IMAGE_COUNT="${IMAGE_COUNT:-100}"
 [[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ ]] || fail "IMAGE_COUNT must be a positive integer."
 REMOTE_PROJECT_DIR="${REMOTE_PROJECT_DIR:-$ROOT_DIR}"
@@ -51,9 +83,9 @@ rm -f "$RAW_OUTPUT" "$SUMMARY_OUTPUT"
 raw_files=()
 for group in {1..6}; do
     host="${CLIENT_HOSTS[$((group - 1))]}"
-    for slot in {1..4}; do
-        client_number=$(((group - 1) * 4 + slot))
-        bus_id="lab-bus-$client_number"
+    group_bus_count="${GROUP_BUS_COUNTS[$((group - 1))]}"
+    for ((slot = 1; slot <= group_bus_count; slot++)); do
+        bus_id="lab-bus-g${group}-${slot}"
         remote_file="$REMOTE_PROJECT_DIR/experiments/$RUN_ID/$host/clients-group-$group/raw-metrics/$bus_id.csv"
         local_file="$COLLECTED_DIR/$bus_id.csv"
         echo "Collecting $bus_id from $host"
@@ -67,15 +99,19 @@ done
 {
     printf 'host_group,client_host,client_count,first_bus_id,last_bus_id\n'
     for group in {1..6}; do
-        first_bus=$(((group - 1) * 4 + 1))
-        last_bus=$((first_bus + 3))
-        printf '%s,%s,4,lab-bus-%s,lab-bus-%s\n' \
-            "$group" "${CLIENT_HOSTS[$((group - 1))]}" "$first_bus" "$last_bus"
+        group_bus_count="${GROUP_BUS_COUNTS[$((group - 1))]}"
+        if (( group_bus_count == 0 )); then
+            printf '%s,%s,0,,\n' "$group" "${CLIENT_HOSTS[$((group - 1))]}"
+        else
+            printf '%s,%s,%s,lab-bus-g%s-1,lab-bus-g%s-%s\n' \
+                "$group" "${CLIENT_HOSTS[$((group - 1))]}" "$group_bus_count" \
+                "$group" "$group" "$group_bus_count"
+        fi
     done
 } > "$ALLOCATION_OUTPUT"
 
 python3 "$ROOT_DIR/scripts/aggregate-benchmark.py" \
-    --bus-count 24 \
+    --bus-count "$EXPECTED_BUS_COUNT" \
     --run "$RUN_ID" \
     --image-count "$IMAGE_COUNT" \
     --duration-seconds "$DURATION_SECONDS" \
@@ -89,7 +125,7 @@ python3 "$ROOT_DIR/scripts/generate-lab-benchmark-report.py" \
     --allocation "$ALLOCATION_OUTPUT" \
     --out-dir "$REPORT_DIR"
 
-echo "Collected and aggregated 24 client CSVs."
+echo "Collected and aggregated $EXPECTED_BUS_COUNT client CSVs (per host: ${GROUP_BUS_COUNTS[*]})."
 echo "Raw messages: $RAW_OUTPUT"
 echo "Run summary: $SUMMARY_OUTPUT"
 echo "Host allocation: $ALLOCATION_OUTPUT"

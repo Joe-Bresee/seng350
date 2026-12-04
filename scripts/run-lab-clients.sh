@@ -28,6 +28,8 @@ else
     RISK_PERCENTAGE="${7:-10}"
 fi
 CLIENT_CALLBACK_BASE_PORT="${CLIENT_CALLBACK_BASE_PORT:-41000}"
+NUM_BUS="${NUM_BUS:-}"
+TOTAL_BUS="${TOTAL_BUS:-}"
 source "$ROOT_DIR/scripts/lab-run-common.sh"
 
 fail() {
@@ -43,7 +45,25 @@ fail() {
 [[ "$CRITICAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail "Invalid critical percentage."
 [[ "$RISK_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail "Invalid risk percentage."
 (( CRITICAL_PERCENTAGE + RISK_PERCENTAGE <= 100 )) || fail "Critical and risk percentages exceed 100."
-(( CLIENT_CALLBACK_BASE_PORT + 23 <= 65535 )) || fail "Callback port range exceeds 65535."
+[[ "$CLIENT_CALLBACK_BASE_PORT" =~ ^[1-9][0-9]*$ ]] || fail "CLIENT_CALLBACK_BASE_PORT must be a valid TCP port."
+(( CLIENT_CALLBACK_BASE_PORT + 599 <= 65535 )) || fail "Six host callback-port blocks exceed 65535."
+if [[ -n "$NUM_BUS" && -n "$TOTAL_BUS" ]]; then
+    fail "Set either NUM_BUS (per host) or TOTAL_BUS (distributed fleet), not both."
+fi
+if [[ -n "$TOTAL_BUS" ]]; then
+    [[ "$TOTAL_BUS" =~ ^[1-9][0-9]*$ ]] || fail "TOTAL_BUS must be a positive integer."
+    (( TOTAL_BUS <= 600 )) || fail "TOTAL_BUS cannot exceed 600 (100 clients per each of six hosts)."
+    per_group=$((TOTAL_BUS / 6))
+    remainder=$((TOTAL_BUS % 6))
+    NUM_BUS="$per_group"
+    (( HOST_GROUP <= remainder )) && ((NUM_BUS += 1))
+else
+    NUM_BUS="${NUM_BUS:-4}"
+    [[ "$NUM_BUS" =~ ^[1-9][0-9]*$ ]] || fail "NUM_BUS must be a positive integer."
+    (( NUM_BUS <= 100 )) || fail "NUM_BUS cannot exceed 100 per host."
+fi
+callback_port_last=$((CLIENT_CALLBACK_BASE_PORT + (HOST_GROUP - 1) * 100 + NUM_BUS - 1))
+(( callback_port_last <= 65535 )) || fail "Callback port range exceeds 65535."
 lab_init_run_context
 LOG_DIR="${LOG_DIR:-$LAB_HOST_RUN_DIR/clients-group-$HOST_GROUP}"
 
@@ -62,6 +82,8 @@ client_config_details="$(cat <<EOF
 Host group: $HOST_GROUP
 Client address: $CLIENT_HOST
 Server address: $SERVER_HOST
+Clients on this host: $NUM_BUS
+Fleet client target: ${TOTAL_BUS:-not set (NUM_BUS applies per host)}
 Image count per client: $IMAGE_COUNT
 Frequency (ms): $FREQUENCY_MS
 Critical percentage: $CRITICAL_PERCENTAGE
@@ -73,11 +95,17 @@ Client config: BrokerRegistry.Proxy=tcp -h $SERVER_HOST -p 10000; Ice.Default.Ho
 Client instances:
 EOF
 )"
-for slot in 1 2 3 4; do
-    client_number=$(((HOST_GROUP - 1) * 4 + slot))
-    client_config_details+=$'\n  '"lab-bus-$client_number: callback port $((CLIENT_CALLBACK_BASE_PORT + client_number - 1))"
+for ((slot = 1; slot <= NUM_BUS; slot++)); do
+    bus_id="lab-bus-g${HOST_GROUP}-${slot}"
+    callback_port=$((CLIENT_CALLBACK_BASE_PORT + (HOST_GROUP - 1) * 100 + slot - 1))
+    client_config_details+=$'\n  '"$bus_id: callback port $callback_port"
 done
 lab_record_config "clients" "$client_config_details"
+
+if (( NUM_BUS == 0 )); then
+    echo "No clients assigned to host group $HOST_GROUP for TOTAL_BUS=$TOTAL_BUS."
+    exit 0
+fi
 
 pids=()
 bus_ids=()
@@ -96,10 +124,9 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for slot in 1 2 3 4; do
-    client_number=$(((HOST_GROUP - 1) * 4 + slot))
-    bus_id="lab-bus-${client_number}"
-    callback_port=$((CLIENT_CALLBACK_BASE_PORT + client_number - 1))
+for ((slot = 1; slot <= NUM_BUS; slot++)); do
+    bus_id="lab-bus-g${HOST_GROUP}-${slot}"
+    callback_port=$((CLIENT_CALLBACK_BASE_PORT + (HOST_GROUP - 1) * 100 + slot - 1))
     metrics_csv="$METRICS_DIR/${bus_id}.csv"
     bus_ids+=("$bus_id")
     (
@@ -113,7 +140,7 @@ for slot in 1 2 3 4; do
     pids+=("$!")
 done
 
-echo "Started four clients on host group $HOST_GROUP at $CLIENT_HOST."
+echo "Started $NUM_BUS clients on host group $HOST_GROUP at $CLIENT_HOST."
 echo "Bus IDs: ${bus_ids[*]}"
 echo "Logs: $LOG_DIR"
 

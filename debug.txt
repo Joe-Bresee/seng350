@@ -1,5 +1,7 @@
 TODO: implement correct screenshot method from brightspace
 TODO: implement NORMAL as an event type, s add a way to generate it - or explicitly document why it's out of scope.
+TODO: Make sure number of cores is being considered/logged
+TODO: Make it so local storage folders are under ./storage/<busId>/, archiving incoming images with chronological timestamps.
 
 //create 4 panes
 tmux kill-session -t lab-clients 2>/dev/null; tmux new-session -d -s lab-clients; for i in {1..5}; do tmux split-window -t lab-clients:0; done; tmux select-layout -t lab-clients:0 tiled; tmux attach-session -t lab-clients
