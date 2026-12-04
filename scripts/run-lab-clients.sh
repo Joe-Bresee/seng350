@@ -28,9 +28,7 @@ else
     RISK_PERCENTAGE="${7:-10}"
 fi
 CLIENT_CALLBACK_BASE_PORT="${CLIENT_CALLBACK_BASE_PORT:-41000}"
-RUN_ID="${RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
-HOST_NAME="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
-LOG_DIR="${LOG_DIR:-$ROOT_DIR/experiments/lab/$HOST_NAME/clients-group-${HOST_GROUP:-unknown}-$RUN_ID}"
+source "$ROOT_DIR/scripts/lab-run-common.sh"
 
 fail() {
     echo "Error: $*" >&2
@@ -46,6 +44,8 @@ fail() {
 [[ "$RISK_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail "Invalid risk percentage."
 (( CRITICAL_PERCENTAGE + RISK_PERCENTAGE <= 100 )) || fail "Critical and risk percentages exceed 100."
 (( CLIENT_CALLBACK_BASE_PORT + 23 <= 65535 )) || fail "Callback port range exceeds 65535."
+lab_init_run_context
+LOG_DIR="${LOG_DIR:-$LAB_HOST_RUN_DIR/clients-group-$HOST_GROUP}"
 
 client_jar="$ROOT_DIR/client/build/libs/client.jar"
 [[ -f "$client_jar" ]] || fail "Missing $client_jar; build on this machine first with ./gradlew build."
@@ -53,6 +53,25 @@ mkdir -p "$LOG_DIR"
 client_config="$LOG_DIR/client.cfg"
 printf 'BrokerRegistry.Proxy = BrokerRegistry: tcp -h %s -p 10000\nIce.Default.Host = %s\nIce.MessageSizeMax=10000\n' \
     "$SERVER_HOST" "$CLIENT_HOST" > "$client_config"
+client_config_details="$(cat <<EOF
+Host group: $HOST_GROUP
+Client address: $CLIENT_HOST
+Server address: $SERVER_HOST
+Image count per client: $IMAGE_COUNT
+Frequency (ms): $FREQUENCY_MS
+Critical percentage: $CRITICAL_PERCENTAGE
+Risk percentage: $RISK_PERCENTAGE
+Callback base port: $CLIENT_CALLBACK_BASE_PORT
+Logs: $LOG_DIR
+Client config: BrokerRegistry.Proxy=tcp -h $SERVER_HOST -p 10000; Ice.Default.Host=$CLIENT_HOST; Ice.MessageSizeMax=10000
+Client instances:
+EOF
+)"
+for slot in 1 2 3 4; do
+    client_number=$(((HOST_GROUP - 1) * 4 + slot))
+    client_config_details+=$'\n  '"lab-bus-$client_number: callback port $((CLIENT_CALLBACK_BASE_PORT + client_number - 1))"
+done
+lab_record_config "clients" "$client_config_details"
 
 pids=()
 bus_ids=()

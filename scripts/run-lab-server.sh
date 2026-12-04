@@ -3,10 +3,10 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVER_HOST="${1:-142.108.81.12}"
-RUN_ID="${RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
-HOST_NAME="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
-LOG_DIR="${LOG_DIR:-$ROOT_DIR/experiments/lab/$HOST_NAME/server-$RUN_ID}"
-STORAGE_ROOT="${STORAGE_ROOT:-$ROOT_DIR/storage/lab/$HOST_NAME/server-$RUN_ID}"
+source "$ROOT_DIR/scripts/lab-run-common.sh"
+lab_init_run_context
+LOG_DIR="${LOG_DIR:-$LAB_HOST_RUN_DIR/server}"
+STORAGE_ROOT="${STORAGE_ROOT:-$ROOT_DIR/storage/lab/$LAB_RUN_ID/$LAB_HOST_NAME/server}"
 
 if [[ ! "$SERVER_HOST" =~ ^[A-Za-z0-9._-]+$ ]]; then
     echo "Usage: $0 <server-host-ip-or-name>" >&2
@@ -27,6 +27,14 @@ printf 'Registry.Endpoints = tcp -h %s -p 10000\nIce.Default.Host = %s\n' \
     "$SERVER_HOST" "$SERVER_HOST" > "$broker_config"
 printf 'Service.Endpoints = tcp -h %s -p 8000\nBrokerRegistry.Proxy = BrokerRegistry: tcp -h %s -p 10000\nIce.Default.Host = %s\nIce.ThreadPool.Server.Size=4\nIce.MessageSizeMax=10000\n' \
     "$SERVER_HOST" "$SERVER_HOST" "$SERVER_HOST" > "$server_config"
+lab_record_config "server" "$(cat <<EOF
+Server address: $SERVER_HOST
+Logs: $LOG_DIR
+Image storage: $STORAGE_ROOT
+Broker config: Registry.Endpoints=tcp -h $SERVER_HOST -p 10000; Ice.Default.Host=$SERVER_HOST
+Server config: Service.Endpoints=tcp -h $SERVER_HOST -p 8000; BrokerRegistry.Proxy=tcp -h $SERVER_HOST -p 10000; Ice.Default.Host=$SERVER_HOST; Ice.ThreadPool.Server.Size=4; Ice.MessageSizeMax=10000
+EOF
+)"
 
 broker_pid=""
 server_pid=""

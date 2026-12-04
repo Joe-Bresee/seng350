@@ -1,4 +1,80 @@
-FAAK
-
+TODO: get rid of unneccessary scripts
 TODO: implement correct screenshot method from brightspace
 TODO: make sure all machines work and we can test
+TODO: implement NORMAL as an event type, s add a way to generate it - or explicitly document why it's out of scope.
+
+//create 4 panes
+tmux kill-session -t lab-clients 2>/dev/null; tmux new-session -d -s lab-clients; for i in {1..5}; do tmux split-window -t lab-clients:0; done; tmux select-layout -t lab-clients:0 tiled; tmux attach-session -t lab-clients
+//create 2 more panes
+tmux split-window -t lab-clients:0 && tmux split-window -t lab-clients:0 && tmux select-layout -t lab-clients:0 tiled
+//synchronize-panes
+ctrl+b, then :, 'setw synchronize-panes on', enter.
+
+//TESTING SCHEME
+needs:
+throughput
+critical-alert latency
+jitter
+syccess rate
+10/50/100-bus scale points
+sub-second emergency alert target
+
+Critical	Risk	Expected event mix
+0%	        0%      	100% GENERALINTEREST
+0%	        100%    	100% RISK
+100%    	0%      	100% CRITICAL
+50%	        10%	        40% GENERALINTEREST, 10% RISK, 50% CRITICAL
+
+check:
+- each message archived
+- critical/risk alerts go only to originating bus as intended
+- general-interest notifications reach all subscribed clients.
+- test client subscribe/unsubscribe and server registration/unregistration.
+
+CORE SWEEP
+1, 50, 100 busses
+200-500 messages per run
+5 shots per setting; use median across runs for comparisons and keep all raw results.
+0% critical, 10% risk, 40% general-interest. Add separate 100%-critical and 100%-general-interest runs to isolate alert latency and broadcast overhead.
+test 200ms as a sustained-load case and 0ms as an unpaced saturation case.
+
+Then add a smaller rate sweep at 100 buses using 1000 ms and 50 ms intervals. The nominal offered rate is approximately
+
+messages/sec
+≈
+bus count
+×
+1000
+interval in ms
+.
+messages/sec≈bus count× 
+interval in ms
+1000
+​
+ .
+For example, 100 buses at 200 ms is about 500 messages/sec. Treat that as an estimate: each client waits for its synchronous request to finish before sleeping, so actual rate can be lower. The 0 ms case measures how fast the system can process work without client-side pacing.
+
+The harness supports these scales, event percentages, interval, and repeat count through BUS_COUNTS, IMAGE_COUNT, FREQUENCY_MS, CRITICAL_PERCENTAGE, RISK_PERCENTAGE, and RUNS. Its current defaults are 10 50 100, 100 messages, 0 ms, and one run; increase RUNS and IMAGE_COUNT for your final measurements. See README.md.
+
+3. Compare server thread-pool settings
+Repeat the same workload with server thread-pool sizes 1, 4, 8, and 12, keeping the client count, event mix, pacing, and image count unchanged. Compare throughput, critical p95 latency, latency standard deviation, and success rate.
+
+The existing run-experiments.sh sweeps those pool sizes, but it uses only four clients and older, limited metrics. Don’t use it alone as evidence for the 10/50/100-bus results. For a fair comparison, run the fuller benchmark at each pool size; the benchmark runner currently doesn’t itself vary the server pool configuration.
+
+4. Add stress and resilience runs
+After the controlled sweep, run a few deliberate stress cases:
+
+100 buses, 0 ms pacing, mixed tags, repeated several times.
+100% general-interest at high bus count to test broadcast fan-out.
+100% critical at high bus count to focus on targeted alert latency.
+Client joins/leaves and server or broker interruption, recording recovery time and any lost messages.
+Use a separate storage directory per run so old archives don’t contaminate checks. Record CPU cores, memory, Java version, host placement, and thread-pool size alongside each dataset.
+
+5. Capture and report the required metrics
+For every run, retain the raw per-message CSV and aggregate summary. Report:
+
+Throughput: successfully archived messages divided by measured run duration.
+Critical latency: mean and p95, and whether p95 stays under the outline’s 1-second emergency target.
+Jitter: state the definition consistently. The benchmark reports latency standard deviation and also the absolute change from one acknowledgement latency to the next.
+Success: archive success and notification delivery success, including general-interest broadcast delivery.
+The current local benchmark launches all clients on one machine. Use it for controlled comparisons, then repeat representative workloads across the lab machines. The documented lab launcher starts 24 clients (four on each of six client hosts); reaching 50 or 100 distributed clients will require extending its client/port setup. See

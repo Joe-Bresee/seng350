@@ -46,6 +46,15 @@ Ensure the hostnames resolve between lab machines and allow TCP `10000` and
 OCC machine. The scripts use the lab hostnames as the Ice callback and server
 addresses.
 
+Choose one `RUN_ID` for the whole distributed test and pass the same value to
+every lab script on every machine (for example, replace `20261204-150000`
+below with the run's date and time). If omitted, each script creates a local
+timestamp-based run ID, so separately started machines will not be grouped.
+Each run is stored in `experiments/<RUN_ID>/<hostname>/`; its
+`test-configurations.txt` manifest records the effective settings from each
+role as the scripts start. The shared run-level manifest is appended under a
+file lock to avoid concurrent host writes colliding.
+
 ### 1. Start the server on machine 9
 
 In a terminal, SSH to the server, change to the project directory, and leave
@@ -54,12 +63,13 @@ the server command running:
 ```bash
 ssh elw-b238-09
 cd /path/to/seng350
-bash scripts/run-lab-server.sh elw-b238-09
+RUN_ID=20261204-150000 bash scripts/run-lab-server.sh elw-b238-09
 ```
 
 Broker/server logs and archived images are stored automatically in
-`experiments/lab/<hostname>/` and `storage/lab/<hostname>/`, in separate
-timestamped run folders. Press Ctrl-C in this terminal to stop both services.
+`experiments/<RUN_ID>/elw-b238-09/server/` and
+`storage/lab/<RUN_ID>/elw-b238-09/server/`. Press Ctrl-C in this terminal to
+stop both services.
 
 ### 2. Start both OCC displays on machine 8
 
@@ -69,19 +79,19 @@ machine and start one display process in each terminal:
 ```bash
 ssh elw-b238-08
 cd /path/to/seng350
-bash scripts/run-lab-display.sh occ-1 elw-b238-08 elw-b238-09
+RUN_ID=20261204-150000 bash scripts/run-lab-display.sh occ-1 elw-b238-08 elw-b238-09
 ```
 
 ```bash
 ssh elw-b238-08
 cd /path/to/seng350
-bash scripts/run-lab-display.sh occ-2 elw-b238-08 elw-b238-09
+RUN_ID=20261204-150000 bash scripts/run-lab-display.sh occ-2 elw-b238-08 elw-b238-09
 ```
 
 The displays use callback ports `42000` (`occ-1`) and `42001` (`occ-2`). Keep
-both processes running to receive alerts. Each process creates its own
-timestamped log folder beneath `experiments/lab/<hostname>/`, so hosts and
-display instances do not write into the same folder.
+both processes running to receive alerts. Each process creates its own folder
+beneath `experiments/<RUN_ID>/<hostname>/`, so hosts and display instances do
+not write into the same folder.
 The display requires an active graphical `DISPLAY`. A plain SSH session may
 not provide one; use terminals on the OCC desktop, or configure SSH X11
 forwarding and an X server on the computer where you want the windows shown.
@@ -91,9 +101,7 @@ forwarding and an X server on the computer where you want the windows shown.
 From your local terminal (not inside SSH), paste this block to create a tmux
 session with six panes and connect each pane to a client:
 
-Broker/server logs and archived images are stored automatically in
-`experiments/lab/<hostname>/` and `storage/lab/<hostname>/`, in separate
-timestamped run folders. Press Ctrl-C in this terminal to stop both services.
+```bash
 tmux new-session -d -s lab-clients
 tmux split-window -t lab-clients:0
 tmux split-window -t lab-clients:0
@@ -114,8 +122,7 @@ If prompted, complete SSH authentication in each pane. When all six panes show
 their remote shell, enable synchronized typing: press `Ctrl-b`, release it,
 press `:` and enter:
 
-timestamped log folder beneath `experiments/lab/<hostname>/`, so hosts and
-display instances do not write into the same folder.
+```text
 setw synchronize-panes on
 ```
 
@@ -131,7 +138,7 @@ Then type and submit the client command once. Hostname detection picks the
 right group (machine 7 is group 1 through machine 2 as group 6):
 
 ```bash
-bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
+RUN_ID=20261204-150000 bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
 ```
 
 As soon as the command starts in all six panes, turn synchronized typing off:
