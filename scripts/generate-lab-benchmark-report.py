@@ -12,7 +12,7 @@ SCALE_FIELDS = [
     "runs",
     "mean_throughput_msg_per_sec",
     "mean_critical_p95_ack_latency_ms",
-    "mean_jitter_stddev_ms",
+    "mean_latency_stddev_ms",
     "mean_archive_success_rate",
     "mean_general_interest_delivery_rate",
 ]
@@ -30,7 +30,7 @@ def scale_means(rows):
     metrics = (
         "throughput_msg_per_sec",
         "critical_p95_ack_latency_ms",
-        "jitter_stddev_ms",
+        "latency_stddev_ms",
         "archive_success_rate",
         "general_interest_delivery_rate",
     )
@@ -389,7 +389,7 @@ def main():
             "jitter.svg",
             "Latency Standard Deviation by Fleet Size",
             "Population standard deviation of acknowledgement latency (ms)",
-            [("Latency standard deviation", "mean_jitter_stddev_ms", "#7651A8")],
+            [("Latency standard deviation", "mean_latency_stddev_ms", "#7651A8")],
             False,
         ),
         (

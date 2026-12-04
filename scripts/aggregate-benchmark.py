@@ -42,7 +42,6 @@ SUMMARY_FIELDS = [
     "latency_stddev_ms",
     "mean_jitter_ms",
     "p95_jitter_ms",
-    "jitter_stddev_ms",
     "critical_count",
     "critical_mean_ack_latency_ms",
     "critical_p95_ack_latency_ms",
@@ -136,7 +135,7 @@ def read_samples(paths, expected_per_client):
 def main():
     parser = argparse.ArgumentParser(description="Aggregate raw Ice broker benchmark metrics.")
     parser.add_argument("--bus-count", required=True, type=int)
-    parser.add_argument("--run", required=True, type=int)
+    parser.add_argument("--run", required=True, help="Run ID or run number")
     parser.add_argument("--image-count", required=True, type=int)
     parser.add_argument("--duration-seconds", required=True, type=float)
     parser.add_argument("--raw-output", required=True, type=Path)
@@ -194,7 +193,6 @@ def main():
             "latency_stddev_ms": statistics.pstdev(latencies) if latencies else 0.0,
             "mean_jitter_ms": statistics.mean(jitters) if jitters else 0.0,
             "p95_jitter_ms": percentile95(jitters),
-            "jitter_stddev_ms": statistics.pstdev(latencies) if latencies else 0.0,
             "critical_count": len(critical_latencies),
             "critical_mean_ack_latency_ms": (
                 statistics.mean(critical_latencies) if critical_latencies else 0.0

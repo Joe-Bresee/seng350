@@ -52,8 +52,10 @@ below with the run's date and time). If omitted, each script creates a local
 timestamp-based run ID, so separately started machines will not be grouped.
 Each run is stored in `experiments/<RUN_ID>/<hostname>/`; its
 `test-configurations.txt` manifest records the effective settings from each
-role as the scripts start. The shared run-level manifest is appended under a
-file lock to avoid concurrent host writes colliding.
+role as the scripts start. Unless the project directory is on shared storage,
+each host has its own copy of this run directory and manifest; matching
+`RUN_ID`s do not automatically copy or combine files between machines. Use the
+distributed collector below to retrieve the client metrics after the run.
 
 ### 1. Start the server on machine 9
 
@@ -158,6 +160,27 @@ the client command so the service and alert observers are ready. When finished,
 leave tmux with `Ctrl-b` then `d` (detach); reconnect later with
 `tmux attach-session -t lab-clients`.
 
+Each client also writes a per-message metrics CSV under
+`experiments/<RUN_ID>/<hostname>/clients-group-<group>/raw-metrics/`. After all
+six client commands finish, collect and aggregate the 24 CSVs from a machine
+with SSH/SCP access to the client hosts. Supply the measured fleet-wide test
+duration (from the first client workload starting until the last one finishes):
+
+```bash
+RUN_ID=20261204-150000
+IMAGE_COUNT=100 bash scripts/collect-lab-benchmark.sh "$RUN_ID" 24.7
+```
+
+The collector uses the six documented client hostnames by default. Set
+`REMOTE_PROJECT_DIR` if the project is checked out at a different absolute path
+on the remote hosts; set `IMAGE_COUNT` if the clients sent a different number
+of images. Alternatively, pass six client hostnames after the duration. The
+collector downloads all 24 per-client metric CSVs, validates the new CSV
+columns and sample counts, and writes combined raw data, aggregate metrics,
+host allocation, and report artifacts under
+`experiments/<RUN_ID>/aggregate/`. Preserve the original per-host logs and CSVs
+as benchmark evidence as well.
+
 ### Run manually configured client workloads
 
 To use different workload options on individual hosts, turn synchronized panes
@@ -239,7 +262,7 @@ delivery ratio, aggregate archived throughput over the measured run duration,
 and mean/p95/population standard deviation for acknowledgement latency
 (including critical and risk latency breakdowns). Mean and p95 `jitter_ms`
 represent the absolute change from the preceding acknowledgement latency;
-`jitter_stddev_ms` is the population standard deviation of acknowledgement
+`latency_stddev_ms` is the population standard deviation of acknowledgement
 latency, matching the report's jitter measure. The aggregate CSV path is
 `AGGREGATE_CSV`. Client and service logs, raw metrics, and aggregate CSV output
 are stored in an automatically generated, hostname- and timestamp-specific

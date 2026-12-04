@@ -50,6 +50,11 @@ LOG_DIR="${LOG_DIR:-$LAB_HOST_RUN_DIR/clients-group-$HOST_GROUP}"
 client_jar="$ROOT_DIR/client/build/libs/client.jar"
 [[ -f "$client_jar" ]] || fail "Missing $client_jar; build on this machine first with ./gradlew build."
 mkdir -p "$LOG_DIR"
+METRICS_DIR="${METRICS_DIR:-$LOG_DIR/raw-metrics}"
+if [[ "$METRICS_DIR" != /* ]]; then
+    METRICS_DIR="$ROOT_DIR/$METRICS_DIR"
+fi
+mkdir -p "$METRICS_DIR"
 client_config="$LOG_DIR/client.cfg"
 printf 'BrokerRegistry.Proxy = BrokerRegistry: tcp -h %s -p 10000\nIce.Default.Host = %s\nIce.MessageSizeMax=10000\n' \
     "$SERVER_HOST" "$CLIENT_HOST" > "$client_config"
@@ -63,6 +68,7 @@ Critical percentage: $CRITICAL_PERCENTAGE
 Risk percentage: $RISK_PERCENTAGE
 Callback base port: $CLIENT_CALLBACK_BASE_PORT
 Logs: $LOG_DIR
+Raw metrics CSVs: $METRICS_DIR
 Client config: BrokerRegistry.Proxy=tcp -h $SERVER_HOST -p 10000; Ice.Default.Host=$CLIENT_HOST; Ice.MessageSizeMax=10000
 Client instances:
 EOF
@@ -94,6 +100,7 @@ for slot in 1 2 3 4; do
     client_number=$(((HOST_GROUP - 1) * 4 + slot))
     bus_id="lab-bus-${client_number}"
     callback_port=$((CLIENT_CALLBACK_BASE_PORT + client_number - 1))
+    metrics_csv="$METRICS_DIR/${bus_id}.csv"
     bus_ids+=("$bus_id")
     (
         cd "$LOG_DIR"
@@ -101,7 +108,7 @@ for slot in 1 2 3 4; do
             -Dclient.callback.host="$CLIENT_HOST" \
             -Dclient.callback.port="$callback_port" \
             -jar "$client_jar" "$bus_id" "$IMAGE_COUNT" "$FREQUENCY_MS" \
-            "$CRITICAL_PERCENTAGE" "" "" "$RISK_PERCENTAGE"
+            "$CRITICAL_PERCENTAGE" "$metrics_csv" "" "$RISK_PERCENTAGE"
     ) > "$LOG_DIR/${bus_id}.log" 2>&1 &
     pids+=("$!")
 done

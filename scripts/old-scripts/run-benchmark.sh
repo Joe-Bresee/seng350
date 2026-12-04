@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
 BUS_COUNTS="${BUS_COUNTS:-10 50 100}"
@@ -67,7 +67,7 @@ printf 'notifications_delivered,notification_success_rate,notification_message_s
 printf 'general_interest_expected,'
 printf 'general_interest_delivered,general_interest_delivery_rate,duration_seconds,'
 printf 'throughput_msg_per_sec,mean_ack_latency_ms,p95_ack_latency_ms,latency_stddev_ms,'
-printf 'mean_jitter_ms,p95_jitter_ms,jitter_stddev_ms,'
+printf 'mean_jitter_ms,p95_jitter_ms,'
 printf 'critical_count,critical_mean_ack_latency_ms,critical_p95_ack_latency_ms,'
 printf 'critical_latency_stddev_ms,risk_count,risk_mean_ack_latency_ms,'
 printf 'risk_p95_ack_latency_ms,risk_latency_stddev_ms\n'
