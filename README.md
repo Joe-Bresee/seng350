@@ -9,26 +9,6 @@ notifications, MVC subject operations, and a broker service registry.
 ./gradlew clean build
 ```
 
-## Start the services
-
-Start the broker and central server together:
-
-```bash
-./scripts/run-server.sh
-```
-
-Clients resolve the `central` server through the broker at port `10000`; they
-do not configure the server endpoint. The server registers its proxy at startup
-and unregisters it at shutdown. Clients register their callback when they
-subscribe and unregister it when they exit. The broker also removes callback
-registrations that become unreachable.
-
-For multi-host deployments, point `BrokerRegistry.Proxy` in `client.cfg` and
-the server configuration to the reachable broker host. Set `Ice.Default.Host`
-on the server to its reachable address (so the registered service proxy is
-routable), and set it on each client to that client's reachable callback
-address.
-
 ## Distributed lab deployment (SSH and synchronized tmux panes)
 
 The lab machines are named `elw-b238-02` through `elw-b238-09`: clients are
@@ -59,12 +39,12 @@ distributed collector below to retrieve the client metrics after the run.
 
 ### 1. Start the server on machine 9
 
-In a terminal, SSH to the server, change to the project directory, and leave
+In a terminal, SSH to the server with the -X option for display, change to the project directory, and leave
 the server command running:
 
 ```bash
-ssh elw-b238-09
-cd /path/to/seng350
+ssh -X elw-b238-09
+cd /path/to/seng350 (SENG350/final_project/seng350)
 RUN_ID=20261204-150000 bash scripts/run-lab-server.sh elw-b238-09
 ```
 
@@ -76,17 +56,17 @@ stop both services.
 ### 2. Start both OCC displays on machine 8
 
 From two terminals in the active graphical desktop session, SSH to the OCC
-machine and start one display process in each terminal:
+machine and start one display process in each terminal with -X option for displaying the dashboard:
 
 ```bash
-ssh elw-b238-08
-cd /path/to/seng350
+ssh -X elw-b238-08
+cd /path/to/seng350 (SENG350/final_project/seng350)
 RUN_ID=20261204-150000 bash scripts/run-lab-display.sh occ-1 elw-b238-08 elw-b238-09
 ```
 
 ```bash
-ssh elw-b238-08
-cd /path/to/seng350
+ssh -X elw-b238-08
+cd /path/to/seng350 (SENG350/final_project/seng350)
 RUN_ID=20261204-150000 bash scripts/run-lab-display.sh occ-2 elw-b238-08 elw-b238-09
 ```
 
@@ -104,28 +84,12 @@ From your local terminal (not inside SSH), paste this block to create a tmux
 session with six panes and connect each pane to a client:
 
 ```bash
-tmux new-session -d -s lab-clients
-tmux split-window -t lab-clients:0
-tmux split-window -t lab-clients:0
-tmux split-window -t lab-clients:0
-tmux split-window -t lab-clients:0
-tmux split-window -t lab-clients:0
-tmux select-layout -t lab-clients:0 tiled
-tmux send-keys -t lab-clients:0.0 'ssh elw-b238-07' C-m
-tmux send-keys -t lab-clients:0.1 'ssh elw-b238-06' C-m
-tmux send-keys -t lab-clients:0.2 'ssh elw-b238-05' C-m
-tmux send-keys -t lab-clients:0.3 'ssh elw-b238-04' C-m
-tmux send-keys -t lab-clients:0.4 'ssh elw-b238-03' C-m
-tmux send-keys -t lab-clients:0.5 'ssh elw-b238-02' C-m
-tmux attach-session -t lab-clients
-```
-
-If prompted, complete SSH authentication in each pane. When all six panes show
-their remote shell, enable synchronized typing: press `Ctrl-b`, release it,
-press `:` and enter:
-
-```text
-setw synchronize-panes on
+# create 4 panes
+tmux kill-session -t lab-clients 2>/dev/null; tmux new-session -d -s lab-clients; for i in {1..5}; do tmux split-window -t lab-clients:0; done; tmux select-layout -t lab-clients:0 tiled; tmux attach-session -t lab-clients
+# create 2 more panes
+tmux split-window -t lab-clients:0 && tmux split-window -t lab-clients:0 && tmux select-layout -t lab-clients:0 tiled
+# synchronize-panes
+ctrl+b, then :, 'setw synchronize-panes on', enter.
 ```
 
 Press Enter. Now commands and text you type go to all six panes. Change to the
@@ -133,21 +97,14 @@ project directory on every remote machine (replace the path with where you
 cloned this project):
 
 ```bash
-cd /path/to/seng350
+cd /path/to/seng350 (SENG350/final_project/seng350)
 ```
 
 Then type and submit the client command once. Hostname detection picks the
 right group (machine 7 is group 1 through machine 2 as group 6):
 
 ```bash
-RUN_ID=20261204-150000 bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
-```
-
-As soon as the command starts in all six panes, turn synchronized typing off:
-press `Ctrl-b`, release it, press `:`, enter the following, and press Enter:
-
-```text
-setw synchronize-panes off
+RUN_ID=TEST_RUN bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
 ```
 
 The options are server hostname, image count, frequency in milliseconds,
@@ -181,95 +138,4 @@ host allocation, and report artifacts under
 `experiments/<RUN_ID>/aggregate/`. Preserve the original per-host logs and CSVs
 as benchmark evidence as well.
 
-### Run manually configured client workloads
-
-To use different workload options on individual hosts, turn synchronized panes
-off and run the command separately in each SSH pane. In this explicit form the
-arguments are host-group, client-hostname, server-hostname, image count,
-frequency in milliseconds, critical percentage, and risk percentage. For
-example:
-
-```bash
-bash scripts/run-lab-clients.sh 1 elw-b238-07 elw-b238-09 200 100 50 10
-```
-
-The four instances on a host share the options supplied to that command.
-
-Run four sample clients in another terminal:
-
-```bash
-./scripts/run-clients.sh 100 0 50
-```
-
-The arguments are image count, interval in milliseconds, critical-event
-percentage, and optional risk-event percentage. Remaining images are sent as
-`GENERALINTEREST`; critical images produce targeted `ACTION for <busId>`
-notifications, and risk images produce targeted `RISK for <busId>` notifications.
-General-interest notifications are broadcast to all active client observers.
-
-Run the three-client performance experiment (builds the project, starts the
-broker/server, and prints each client's result):
-
-```bash
-./script.sh
-```
-
-Set `BUS_COUNT`, `IMAGE_COUNT`, `FREQUENCY_MS`, `CRITICAL_PERCENTAGE`, and
-`RISK_PERCENTAGE` to adjust its workload. All clients subscribe before the
-shared start signal and remain subscribed until every client completes, so
-broadcast delivery is measured against the full active bus set. Logs and
-archived images are written to unique paths under `experiments/` and `storage/`.
-
-## Image archive
-
-The server creates `./storage/<busId>/` as needed and writes each incoming
-image using its event tag and timestamp. Timestamp collisions receive a
-numeric suffix. The storage root can be overridden with the Java system
-property `storage.root`.
-
-## Concurrent benchmark (single-machine utility)
-
-This optional harness is separate from the eight-machine lab startup
-instructions above. It launches and synchronizes clients on the same machine
-for controlled performance runs; it does not coordinate the lab computers.
-Build first, then run it locally:
-
-```bash
-./scripts/run-benchmark.sh
-```
-
-By default it runs 10, 50, and 100 concurrent buses, each sending 100 images.
-All clients synchronize at a start barrier and remain registered through the
-whole run. Configure the workload and output paths with environment variables:
-
-```bash
-BUS_COUNTS="10 50 100" RUNS=3 IMAGE_COUNT=200 \
-  CRITICAL_PERCENTAGE=50 RISK_PERCENTAGE=10 \
-  OUTPUT_CSV=experiments/benchmark.csv \
-  AGGREGATE_CSV=experiments/benchmark-summary.csv \
-  ./scripts/run-benchmark.sh
-```
-
-The raw per-client CSV files contain one row per attempted image, including the
-bus, sequence, event tag, send-to-acknowledgement latency, absolute latency
-jitter from the preceding request, archive result, and expected/delivered
-notification counts. This consolidated raw CSV is the `OUTPUT_CSV`; the
-per-client source CSVs are retained in `RAW_DIR`. Acknowledgement latency uses
-a monotonic client timer and includes server archiving plus synchronous
-observer acknowledgements. The aggregate CSV contains one row per scale/run
-with archive and notification success rates, general-interest broadcast
-delivery ratio, aggregate archived throughput over the measured run duration,
-and mean/p95/population standard deviation for acknowledgement latency
-(including critical and risk latency breakdowns). Mean and p95 `jitter_ms`
-represent the absolute change from the preceding acknowledgement latency;
-`latency_stddev_ms` is the population standard deviation of acknowledgement
-latency, matching the report's jitter measure. The aggregate CSV path is
-`AGGREGATE_CSV`. Client and service logs, raw metrics, and aggregate CSV output
-are stored in an automatically generated, hostname- and timestamp-specific
-folder under `experiments/benchmark/`.
-
-The thread-pool experiment harness remains available:
-
-```bash
-./scripts/run-experiments.sh
-```
+### 4. Collect data logs and plots by running bash `scripts/collect-lab-benchmark.sh`.

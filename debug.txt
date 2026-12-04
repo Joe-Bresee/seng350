@@ -1,6 +1,4 @@
-TODO: get rid of unneccessary scripts
 TODO: implement correct screenshot method from brightspace
-TODO: make sure all machines work and we can test
 TODO: implement NORMAL as an event type, s add a way to generate it - or explicitly document why it's out of scope.
 
 //create 4 panes
