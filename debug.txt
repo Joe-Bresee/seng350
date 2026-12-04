@@ -1,6 +1,14 @@
-
-        at java.base/java.lang.Thread.run(Thread.java:840)
-josephkbresee@elw-b238-09:~/SENG350/final_project/seng350$ ss -ltnp | grep '1000'
-LISTEN 0      511    [::ffff:142.104.81.12]:10000            *:*    users:(("java",pid=118764,fd=9))  
-josephkbresee@elw-b238-09:~/SENG350/final_project/seng350$ ^C
-josephkbresee@elw-b238-09:~/SENG350/final_project/seng350$ 
+tmux new-session -d -s lab-clients
+tmux split-window -t lab-clients:0
+tmux split-window -t lab-clients:0
+tmux split-window -t lab-clients:0
+tmux split-window -t lab-clients:0
+tmux split-window -t lab-clients:0
+tmux select-layout -t lab-clients:0 tiled
+tmux send-keys -t lab-clients:0.0 'ssh elw-b238-07' C-m
+tmux send-keys -t lab-clients:0.1 'ssh elw-b238-06' C-m
+tmux send-keys -t lab-clients:0.2 'ssh elw-b238-05' C-m
+tmux send-keys -t lab-clients:0.3 'ssh elw-b238-04' C-m
+tmux send-keys -t lab-clients:0.4 'ssh elw-b238-03' C-m
+tmux send-keys -t lab-clients:0.5 'ssh elw-b238-02' C-m
+tmux attach-session -t lab-clients

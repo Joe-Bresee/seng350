@@ -89,52 +89,65 @@ forwarding and an X server on the computer where you want the windows shown.
 
 ### 3. Start all six client hosts together with tmux
 
-Use a dedicated tmux window containing six panes. SSH each pane to a different
-client machine and change to the project directory:
+From your local terminal (not inside SSH), paste this block to create a tmux
+session with six panes and connect each pane to a client:
 
 ```bash
-ssh elw-b238-07
+tmux new-session -d -s lab-clients
+tmux split-window -t lab-clients:0
+tmux split-window -t lab-clients:0
+tmux split-window -t lab-clients:0
+tmux split-window -t lab-clients:0
+tmux split-window -t lab-clients:0
+tmux select-layout -t lab-clients:0 tiled
+tmux send-keys -t lab-clients:0.0 'ssh elw-b238-07' C-m
+tmux send-keys -t lab-clients:0.1 'ssh elw-b238-06' C-m
+tmux send-keys -t lab-clients:0.2 'ssh elw-b238-05' C-m
+tmux send-keys -t lab-clients:0.3 'ssh elw-b238-04' C-m
+tmux send-keys -t lab-clients:0.4 'ssh elw-b238-03' C-m
+tmux send-keys -t lab-clients:0.5 'ssh elw-b238-02' C-m
+tmux attach-session -t lab-clients
+```
+
+If prompted, complete SSH authentication in each pane. When all six panes show
+their remote shell, enable synchronized typing: press `Ctrl-b`, release it,
+press `:` and enter:
+
+```text
+setw synchronize-panes on
+```
+
+Press Enter. Now commands and text you type go to all six panes. Change to the
+project directory on every remote machine (replace the path with where you
+cloned this project):
+
+```bash
 cd /path/to/seng350
 ```
 
-Use these hosts in the other five panes:
-
-```text
-ssh elw-b238-06
-ssh elw-b238-05
-ssh elw-b238-04
-ssh elw-b238-03
-ssh elw-b238-02
-```
-
-In every pane, change to the project directory. Once all six SSH sessions are
-ready, turn on synchronization for this tmux window:
-
-```text
-Ctrl-b :setw synchronize-panes on
-```
-
-Type and submit this same command once; hostname detection picks the right
-host group (machine 7 is group 1 through machine 2 as group 6):
+Then type and submit the client command once. Hostname detection picks the
+right group (machine 7 is group 1 through machine 2 as group 6):
 
 ```bash
 bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
+```
+
+As soon as the command starts in all six panes, turn synchronized typing off:
+press `Ctrl-b`, release it, press `:`, enter the following, and press Enter:
+
+```text
+setw synchronize-panes off
 ```
 
 The options are server hostname, image count, frequency in milliseconds,
 critical-event percentage, and risk-event percentage. All six hosts use those
 same workload settings. Each host starts four concurrent instances, for 24
 total, with unique IDs `lab-bus-1` through `lab-bus-24` and callback ports
-`41000-41023`. Once the command has started, turn synchronized input off using
-the tmux command prompt:
-
-```text
-Ctrl-b :setw synchronize-panes off
-```
-
-The six commands run independently and wait for their own four clients to
-finish. Start the server and both OCC displays before launching the client
-command so the service and alert observers are ready.
+`41000-41023`. The six commands run independently and wait for their own four
+clients to finish. Start the server and both OCC displays before launching
+the client command so the service and alert observers are ready. When finished,
+leave tmux with `Ctrl-b` then `d` (detach); reconnect later with
+`tmux attach-session -t lab-clients`.
 
 ### Run manually configured client workloads
 
