@@ -4,8 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVER_HOST="${1:-142.108.81.12}"
 RUN_ID="${RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
-LOG_DIR="${LOG_DIR:-$ROOT_DIR/experiments/lab-server-$RUN_ID}"
-STORAGE_ROOT="${STORAGE_ROOT:-$ROOT_DIR/storage/lab-$RUN_ID}"
+HOST_NAME="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
+LOG_DIR="${LOG_DIR:-$ROOT_DIR/experiments/lab/$HOST_NAME/server-$RUN_ID}"
+STORAGE_ROOT="${STORAGE_ROOT:-$ROOT_DIR/storage/lab/$HOST_NAME/server-$RUN_ID}"
 
 if [[ ! "$SERVER_HOST" =~ ^[A-Za-z0-9._-]+$ ]]; then
     echo "Usage: $0 <server-host-ip-or-name>" >&2

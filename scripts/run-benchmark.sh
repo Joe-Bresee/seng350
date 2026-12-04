@@ -11,10 +11,13 @@ FREQUENCY_MS="${FREQUENCY_MS:-0}"
 CRITICAL_PERCENTAGE="${CRITICAL_PERCENTAGE:-50}"
 RISK_PERCENTAGE="${RISK_PERCENTAGE:-10}"
 STARTUP_TIMEOUT_SECONDS="${STARTUP_TIMEOUT_SECONDS:-30}"
-OUTPUT_CSV="${OUTPUT_CSV:-experiments/benchmark.csv}"
+HOST_NAME="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
+RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
+SESSION_DIR="experiments/benchmark/${HOST_NAME}/${RUN_ID}"
+OUTPUT_CSV="${OUTPUT_CSV:-$SESSION_DIR/benchmark.csv}"
 AGGREGATE_CSV="${AGGREGATE_CSV:-${OUTPUT_CSV%.csv}-summary.csv}"
 RAW_DIR="${RAW_DIR:-${OUTPUT_CSV%.csv}-raw}"
-LOG_DIR="${LOG_DIR:-experiments/benchmark-logs}"
+LOG_DIR="${LOG_DIR:-$SESSION_DIR/logs}"
 
 if ! [[ "$RUNS" =~ ^[1-9][0-9]*$ && "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ \
         && "$FREQUENCY_MS" =~ ^[0-9]+$ && "$STARTUP_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ \

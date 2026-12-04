@@ -2,7 +2,9 @@
 set -euo pipefail
 
 CONFIG_NAME="${1:-server.cfg}"
-LOG_DIR="${LOG_DIR:-experiments/manual-server}"
+HOST_NAME="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
+RUN_ID="${RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
+LOG_DIR="${LOG_DIR:-experiments/manual-server/$HOST_NAME/$RUN_ID}"
 mkdir -p "$LOG_DIR"
 
 broker_pid=""

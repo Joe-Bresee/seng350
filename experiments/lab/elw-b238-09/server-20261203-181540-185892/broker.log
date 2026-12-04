@@ -1,0 +1,16 @@
+Broker registry running
+Registered server: central
+Registered OCC display: occ-1
+Registered OCC display: occ-2
+Registered client: lab-bus-4
+Registered client: lab-bus-1
+Registered client: lab-bus-3
+Registered client: lab-bus-2
+Unregistered client: lab-bus-3
+Unregistered client: lab-bus-3
+Unregistered client: lab-bus-1
+Unregistered client: lab-bus-2
+Unregistered client: lab-bus-1
+Unregistered client: lab-bus-2
+Unregistered client: lab-bus-4
+Unregistered client: lab-bus-4

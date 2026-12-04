@@ -7,7 +7,8 @@ usage() {
     cat <<'EOF'
 Usage:
   scripts/run-distributed.sh server <server-host-ip>
-  scripts/run-distributed.sh clients <host-group-1..6> <client-host-ip> <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent]
+    scripts/run-distributed.sh clients auto <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent]
+    scripts/run-distributed.sh clients <host-group-1..6> <client-host-ip> <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent]
   scripts/run-distributed.sh display <occ-1|occ-2> <display-host-ip> <server-host-ip> [callback-port]
 
 Run the selected command locally on its designated lab computer.

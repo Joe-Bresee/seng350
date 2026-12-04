@@ -4,21 +4,24 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOST_GROUP="${1:-}"
 if [[ "$HOST_GROUP" == "auto" ]]; then
-    CLIENT_HOST="${CLIENT_HOST:-$(hostname -s)}"
-    SERVER_HOST="${2:-elw-b238-09}"
+    CLIENT_HOST="$(hostname -s)"
+    SERVER_HOST="${2:-}"
     IMAGE_COUNT="${3:-100}"
     FREQUENCY_MS="${4:-200}"
     CRITICAL_PERCENTAGE="${5:-50}"
     RISK_PERCENTAGE="${6:-10}"
-    if [[ "$CLIENT_HOST" =~ ^elw-b238-0([2-7])$ ]]; then
-        HOST_GROUP=$((8 - 10#${BASH_REMATCH[1]}))
-    else
-        echo "Cannot infer host group: expected hostname elw-b238-02 through elw-b238-07, got $CLIENT_HOST." >&2
-        exit 2
-    fi
+    case "$CLIENT_HOST" in
+        elw-b238-07) HOST_GROUP=1 ;;
+        elw-b238-06) HOST_GROUP=2 ;;
+        elw-b238-05) HOST_GROUP=3 ;;
+        elw-b238-04) HOST_GROUP=4 ;;
+        elw-b238-03) HOST_GROUP=5 ;;
+        elw-b238-02) HOST_GROUP=6 ;;
+        *) HOST_GROUP="" ;;
+    esac
 else
-    CLIENT_HOST="${2:-142.108.81.10}"
-    SERVER_HOST="${3:-142.108.81.12}"
+    CLIENT_HOST="${2:-}"
+    SERVER_HOST="${3:-}"
     IMAGE_COUNT="${4:-100}"
     FREQUENCY_MS="${5:-200}"
     CRITICAL_PERCENTAGE="${6:-50}"
@@ -26,14 +29,15 @@ else
 fi
 CLIENT_CALLBACK_BASE_PORT="${CLIENT_CALLBACK_BASE_PORT:-41000}"
 RUN_ID="${RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
-LOG_DIR="${LOG_DIR:-$ROOT_DIR/experiments/lab-clients-${HOST_GROUP:-unknown}-$RUN_ID}"
+HOST_NAME="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
+LOG_DIR="${LOG_DIR:-$ROOT_DIR/experiments/lab/$HOST_NAME/clients-group-${HOST_GROUP:-unknown}-$RUN_ID}"
 
 fail() {
     echo "Error: $*" >&2
     exit 2
 }
 
-[[ "$HOST_GROUP" =~ ^[1-6]$ ]] || fail "Usage: $0 <host-group-1..6> <client-host-ip> <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent] (or: $0 auto [server-host] [image-count] [frequency-ms] [critical-percent] [risk-percent] on elw-b238-02..07)"
+[[ "$HOST_GROUP" =~ ^[1-6]$ ]] || fail "Usage: $0 auto <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent] OR $0 <host-group-1..6> <client-host-ip> <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent]"
 [[ "$CLIENT_HOST" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Provide this machine's reachable IP/hostname as argument 2."
 [[ "$SERVER_HOST" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Provide the server's reachable IP/hostname as argument 3."
 [[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ ]] || fail "image-count must be positive."

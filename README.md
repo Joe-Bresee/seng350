@@ -54,13 +54,12 @@ the server command running:
 ```bash
 ssh elw-b238-09
 cd /path/to/seng350
-LOG_DIR=experiments/lab-demo-1/server \
-STORAGE_ROOT=storage/lab-demo-1 \
 bash scripts/run-lab-server.sh elw-b238-09
 ```
 
-Broker and server logs and archived images are stored under `experiments/` and
-`storage/`. Press Ctrl-C in this terminal to stop both services.
+Broker/server logs and archived images are stored automatically in
+`experiments/lab/<hostname>/` and `storage/lab/<hostname>/`, in separate
+timestamped run folders. Press Ctrl-C in this terminal to stop both services.
 
 ### 2. Start both OCC displays on machine 8
 
@@ -70,19 +69,19 @@ machine and start one display process in each terminal:
 ```bash
 ssh elw-b238-08
 cd /path/to/seng350
-LOG_DIR=experiments/lab-demo-1/occ-1 \
 bash scripts/run-lab-display.sh occ-1 elw-b238-08 elw-b238-09
 ```
 
 ```bash
 ssh elw-b238-08
 cd /path/to/seng350
-LOG_DIR=experiments/lab-demo-1/occ-2 \
 bash scripts/run-lab-display.sh occ-2 elw-b238-08 elw-b238-09
 ```
 
 The displays use callback ports `42000` (`occ-1`) and `42001` (`occ-2`). Keep
-both processes running to receive alerts.
+both processes running to receive alerts. Each process creates its own
+timestamped log folder beneath `experiments/lab/<hostname>/`, so hosts and
+display instances do not write into the same folder.
 The display requires an active graphical `DISPLAY`. A plain SSH session may
 not provide one; use terminals on the OCC desktop, or configure SSH X11
 forwarding and an X server on the computer where you want the windows shown.
@@ -92,7 +91,9 @@ forwarding and an X server on the computer where you want the windows shown.
 From your local terminal (not inside SSH), paste this block to create a tmux
 session with six panes and connect each pane to a client:
 
-```bash
+Broker/server logs and archived images are stored automatically in
+`experiments/lab/<hostname>/` and `storage/lab/<hostname>/`, in separate
+timestamped run folders. Press Ctrl-C in this terminal to stop both services.
 tmux new-session -d -s lab-clients
 tmux split-window -t lab-clients:0
 tmux split-window -t lab-clients:0
@@ -113,7 +114,8 @@ If prompted, complete SSH authentication in each pane. When all six panes show
 their remote shell, enable synchronized typing: press `Ctrl-b`, release it,
 press `:` and enter:
 
-```text
+timestamped log folder beneath `experiments/lab/<hostname>/`, so hosts and
+display instances do not write into the same folder.
 setw synchronize-panes on
 ```
 
@@ -232,8 +234,9 @@ and mean/p95/population standard deviation for acknowledgement latency
 represent the absolute change from the preceding acknowledgement latency;
 `jitter_stddev_ms` is the population standard deviation of acknowledgement
 latency, matching the report's jitter measure. The aggregate CSV path is
-`AGGREGATE_CSV`. Client and service logs are retained under
-`experiments/benchmark-logs/`.
+`AGGREGATE_CSV`. Client and service logs, raw metrics, and aggregate CSV output
+are stored in an automatically generated, hostname- and timestamp-specific
+folder under `experiments/benchmark/`.
 
 The thread-pool experiment harness remains available:
 

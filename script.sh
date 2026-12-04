@@ -9,9 +9,10 @@ FREQUENCY_MS="${FREQUENCY_MS:-200}"
 CRITICAL_PERCENTAGE="${CRITICAL_PERCENTAGE:-0}"
 RISK_PERCENTAGE="${RISK_PERCENTAGE:-0}"
 BUS_COUNT="${BUS_COUNT:-3}"
-RUN_ID="$(date +%Y%m%d-%H%M%S)"
-LOG_DIR="${LOG_DIR:-experiments/script-run-${RUN_ID}}"
-STORAGE_ROOT="${STORAGE_ROOT:-storage/script-run-${RUN_ID}}"
+RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
+HOST_NAME="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
+LOG_DIR="${LOG_DIR:-experiments/script-run/${HOST_NAME}/${RUN_ID}}"
+STORAGE_ROOT="${STORAGE_ROOT:-storage/script-run/${HOST_NAME}/${RUN_ID}}"
 STARTUP_TIMEOUT_SECONDS="${STARTUP_TIMEOUT_SECONDS:-30}"
 
 if ! [[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ && "$FREQUENCY_MS" =~ ^[0-9]+$ \

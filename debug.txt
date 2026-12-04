@@ -1,14 +1,4 @@
-tmux new-session -d -s lab-clients
-tmux split-window -t lab-clients:0
-tmux split-window -t lab-clients:0
-tmux split-window -t lab-clients:0
-tmux split-window -t lab-clients:0
-tmux split-window -t lab-clients:0
-tmux select-layout -t lab-clients:0 tiled
-tmux send-keys -t lab-clients:0.0 'ssh elw-b238-07' C-m
-tmux send-keys -t lab-clients:0.1 'ssh elw-b238-06' C-m
-tmux send-keys -t lab-clients:0.2 'ssh elw-b238-05' C-m
-tmux send-keys -t lab-clients:0.3 'ssh elw-b238-04' C-m
-tmux send-keys -t lab-clients:0.4 'ssh elw-b238-03' C-m
-tmux send-keys -t lab-clients:0.5 'ssh elw-b238-02' C-m
-tmux attach-session -t lab-clients
+FAAK
+
+TODO: implement correct screenshot method from brightspace
+TODO: make sure all machines work and we can test
