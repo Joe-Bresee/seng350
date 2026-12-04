@@ -29,166 +29,126 @@ on the server to its reachable address (so the registered service proxy is
 routable), and set it on each client to that client's reachable callback
 address.
 
-## Distributed lab deployment (manual per computer)
+## Distributed lab deployment (SSH and synchronized tmux panes)
 
-Run the role-specific command directly on each lab computer. No SSH
-orchestration is used. Clone/copy this repository to each machine and build it
-there so each role has its required JAR:
+The lab machines are named `elw-b238-02` through `elw-b238-09`: clients are
+machines 2-7, the OCC display is machine 8, and the server is machine 9. Clone
+or copy this repository to all eight machines and build it on each one so its
+required JARs are present:
 
 ```bash
 ./gradlew clean build
 ```
 
-Use Ubuntu/Linux with Java 17 and the ZeroC Ice Slice compiler installed. Make
-sure the server computer's reachable IP can be contacted from all client and
-display computers. Open TCP `10000` (broker) and `8000` (server) on the server,
-TCP `41000-41023` inbound on the six client computers, and TCP `42000-42001`
-inbound on the display computer. Callback ports are assigned uniquely across
-the 24 buses and two displays. Use each computer's actual reachable lab IP,
-not `localhost`.
+Use Ubuntu/Linux with Java 17 and the ZeroC Ice Slice compiler installed.
+Ensure the hostnames resolve between lab machines and allow TCP `10000` and
+`8000` on the server, `41000-41023` on the clients, and `42000-42001` on the
+OCC machine. The scripts use the lab hostnames as the Ice callback and server
+addresses.
 
-### 1. Start the server
+### 1. Start the server on machine 9
 
-On the server computer, leave this running in a terminal:
+In a terminal, SSH to the server, change to the project directory, and leave
+the server command running:
 
 ```bash
+ssh elw-b238-09
+cd /path/to/seng350
 LOG_DIR=experiments/lab-demo-1/server \
 STORAGE_ROOT=storage/lab-demo-1 \
-bash scripts/run-lab-server.sh 142.104.81.12
+bash scripts/run-lab-server.sh elw-b238-09
 ```
 
-Replace `142.104.81.12` if the server has a different reachable address. Broker and
-server logs and archived images are stored in run-specific directories under
-`experiments/` and `storage/`. Press Ctrl-C in this terminal to stop both
-services after the demonstration.
+Broker and server logs and archived images are stored under `experiments/` and
+`storage/`. Press Ctrl-C in this terminal to stop both services.
 
-### 2. Start both OCC displays
+### 2. Start both OCC displays on machine 8
 
-On the single OCC display computer, run each command in its own terminal from
-the active graphical desktop session:
+From two terminals in the active graphical desktop session, SSH to the OCC
+machine and start one display process in each terminal:
 
 ```bash
+ssh elw-b238-08
+cd /path/to/seng350
 LOG_DIR=experiments/lab-demo-1/occ-1 \
-bash scripts/run-lab-display.sh occ-1 142.104.81.11 142.104.81.12
+bash scripts/run-lab-display.sh occ-1 elw-b238-08 elw-b238-09
+```
+
+```bash
+ssh elw-b238-08
+cd /path/to/seng350
 LOG_DIR=experiments/lab-demo-1/occ-2 \
-bash scripts/run-lab-display.sh occ-2 142.104.81.11 142.104.81.12
+bash scripts/run-lab-display.sh occ-2 elw-b238-08 elw-b238-09
 ```
 
-Both display processes run on `142.104.81.11`; the default callback ports are
-`42000` for `occ-1` and `42001` for `occ-2`. Keep both terminals running to
-receive alerts.
+The displays use callback ports `42000` (`occ-1`) and `42001` (`occ-2`). Keep
+both processes running to receive alerts.
+The display requires an active graphical `DISPLAY`. A plain SSH session may
+not provide one; use terminals on the OCC desktop, or configure SSH X11
+forwarding and an X server on the computer where you want the windows shown.
 
-### 3. Start clients on each of the six client computers
+### 3. Start all six client hosts together with tmux
 
-Run exactly one command on each client computer, using its host-group number,
-reachable IP, and the server IP:
+Use a dedicated tmux window containing six panes. SSH each pane to a different
+client machine and change to the project directory:
 
 ```bash
-LOG_DIR=experiments/lab-demo-1/clients-10 bash scripts/run-lab-clients.sh 1 142.104.81.10 142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-9  bash scripts/run-lab-clients.sh 2 142.104.81.9  142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-8  bash scripts/run-lab-clients.sh 3 142.104.81.8  142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-7  bash scripts/run-lab-clients.sh 4 142.104.81.7  142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-6  bash scripts/run-lab-clients.sh 5 142.104.81.6  142.104.81.12
-LOG_DIR=experiments/lab-demo-1/clients-5  bash scripts/run-lab-clients.sh 6 142.104.81.5  142.104.81.12
+ssh elw-b238-07
+cd /path/to/seng350
 ```
 
-Each command starts four concurrent bus instances, for 24 total across the six
-machines, and waits until they finish. The groups use unique IDs `lab-bus-1`
-through `lab-bus-24`; callback port ranges are `41000-41003`, `41004-41007`,
-`41008-41011`, `41012-41015`, `41016-41019`, and `41020-41023`, respectively.
-Optional arguments after the server IP are image count, frequency in
-milliseconds, critical percentage, and risk percentage. For example:
+Use these hosts in the other five panes:
+
+```text
+ssh elw-b238-06
+ssh elw-b238-05
+ssh elw-b238-04
+ssh elw-b238-03
+ssh elw-b238-02
+```
+
+In every pane, change to the project directory. Once all six SSH sessions are
+ready, turn on synchronization for this tmux window:
+
+```text
+Ctrl-b :setw synchronize-panes on
+```
+
+Type and submit this same command once; hostname detection picks the right
+host group (machine 7 is group 1 through machine 2 as group 6):
 
 ```bash
-bash scripts/run-lab-clients.sh 1 142.104.81.10 142.104.81.12 200 100 50 10
+bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
 ```
 
-Each command writes its four client logs to a unique folder under
-`experiments/`. Start both display processes before running the six client
-commands so both display stations are registered before alert broadcasts
-begin. The live system needs no startup controller: run one server command,
-two display commands on the OCC computer, and one client command on each of the
-six client computers.
+The options are server hostname, image count, frequency in milliseconds,
+critical-event percentage, and risk-event percentage. All six hosts use those
+same workload settings. Each host starts four concurrent instances, for 24
+total, with unique IDs `lab-bus-1` through `lab-bus-24` and callback ports
+`41000-41023`. Once the command has started, turn synchronized input off using
+the tmux command prompt:
 
-### Distributed performance benchmark and report data
+```text
+Ctrl-b :setw synchronize-panes off
+```
 
-The manual `clients` command above is for the live demonstration. For measured
-10/50/100-bus runs, use the distributed benchmark coordinator and worker mode
-instead. It requires the server, both OCC displays, and all six client
-computers to have the project files built. All nine processes must be able to
-see a **shared writable directory at the exact same absolute path**; this
-directory carries the start barrier, per-client CSV files, completion
-signals, and display host metadata. Use a fresh directory for each experiment.
+The six commands run independently and wait for their own four clients to
+finish. Start the server and both OCC displays before launching the client
+command so the service and alert observers are ready.
 
-On the server, define and create the shared directory once:
+### Run manually configured client workloads
+
+To use different workload options on individual hosts, turn synchronized panes
+off and run the command separately in each SSH pane. In this explicit form the
+arguments are host-group, client-hostname, server-hostname, image count,
+frequency in milliseconds, critical percentage, and risk percentage. For
+example:
 
 ```bash
-SESSION_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a
-mkdir -p "$SESSION_DIR"
+bash scripts/run-lab-clients.sh 1 elw-b238-07 elw-b238-09 200 100 50 10
 ```
 
-In one server terminal, start the broker and server:
-
-```bash
-LOG_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a/metadata/server \
-bash scripts/run-distributed.sh server 142.104.81.12
-```
-
-On the OCC computer, use separate terminals for the two display processes:
-
-```bash
-LOG_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a/metadata/display-occ-1 \
-bash scripts/run-distributed.sh display occ-1 142.104.81.11 142.104.81.12
-LOG_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a/metadata/display-occ-2 \
-bash scripts/run-distributed.sh display occ-2 142.104.81.11 142.104.81.12
-```
-
-Replace `/shared/seng350/experiments` in these commands with the common mount
-path. Then, in another server terminal, start the coordinator:
-
-```bash
-SESSION_DIR=/shared/seng350/experiments/lab-benchmark-2026-12-03-a
-BUS_COUNTS="10 50 100" RUNS=3 IMAGE_COUNT=100 FREQUENCY_MS=0 \
-CRITICAL_PERCENTAGE=50 RISK_PERCENTAGE=10 \
-bash scripts/run-distributed.sh benchmark-controller 142.104.81.12 "$SESSION_DIR"
-```
-
-The coordinator writes its configuration and waits for six client workers.
-While it waits, run one worker command on each client computer:
-
-```bash
-bash scripts/run-distributed.sh benchmark-clients 1 142.104.81.10 142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
-bash scripts/run-distributed.sh benchmark-clients 2 142.104.81.9  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
-bash scripts/run-distributed.sh benchmark-clients 3 142.104.81.8  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
-bash scripts/run-distributed.sh benchmark-clients 4 142.104.81.7  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
-bash scripts/run-distributed.sh benchmark-clients 5 142.104.81.6  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
-bash scripts/run-distributed.sh benchmark-clients 6 142.104.81.5  142.104.81.12 /shared/seng350/experiments/lab-benchmark-2026-12-03-a
-```
-
-Replace `/shared/seng350/experiments` with the common shared mount path. The
-coordinator evenly distributes each scale across the six hosts, waits until
-every assigned client is registered, releases all clients using a shared start
-barrier, then waits for all workloads before measuring duration. It repeats
-each scale for `RUNS` rounds. Defaults are 10, 50, and 100 clients, 3 runs,
-100 images per bus, zero interval (burst load), 50% critical, and 10% risk.
-Set the same workload options only on the coordinator; workers read the
-generated shared configuration.
-
-Each client host uses a unique callback port block. With the defaults, group
-1 uses `41000-41031`, group 2 `41032-41063`, group 3 `41064-41095`, group 4
-`41096-41127`, group 5 `41128-41159`, and group 6 `41160-41191`. Allow these
-ports inbound on the respective client computers and allow server egress to
-them. The two display callback ports remain `42000` and `42001`.
-
-The session directory contains per-message `raw.csv`, per-run `summary.csv`,
-`allocation.csv`, worker/server CPU and memory metadata, display host metadata,
-per-client logs, and a `report/` folder. The workbook contains numeric raw
-results, run summaries, scale means, host allocation, and embedded charts for
-throughput, critical p95 acknowledgement latency, latency standard deviation
-(the specification's jitter measure), and archive/general-interest success
-rates. Separate SVG versions of those graphs are included as well. Use these
-files for the technical report and preserve the session directory as the raw
-benchmark dataset.
+The four instances on a host share the options supplied to that command.
 
 Run four sample clients in another terminal:
 
@@ -222,9 +182,12 @@ image using its event tag and timestamp. Timestamp collisions receive a
 numeric suffix. The storage root can be overridden with the Java system
 property `storage.root`.
 
-## Concurrent benchmark
+## Concurrent benchmark (single-machine utility)
 
-Build first, then run the scale harness:
+This optional harness is separate from the eight-machine lab startup
+instructions above. It launches and synchronizes clients on the same machine
+for controlled performance runs; it does not coordinate the lab computers.
+Build first, then run it locally:
 
 ```bash
 ./scripts/run-benchmark.sh
