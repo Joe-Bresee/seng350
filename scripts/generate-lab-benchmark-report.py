@@ -2,6 +2,7 @@
 import argparse
 import csv
 import html
+import re
 import statistics
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -57,13 +58,11 @@ def excel_column(index):
 def excel_value(value):
     if isinstance(value, (int, float)):
         return value
-    try:
+    if re.fullmatch(r"[+-]?\d+", value):
         return int(value)
-    except (TypeError, ValueError):
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return value
+    if re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", value):
+        return float(value)
+    return value
 
 
 def worksheet_xml(headers, rows, drawing=False):

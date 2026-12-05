@@ -2,60 +2,29 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HOST_GROUP="${1:-}"
-if [[ "$HOST_GROUP" == "auto" ]]; then
-    CLIENT_HOST="$(hostname -s)"
-    SERVER_HOST="${2:-}"
-    IMAGE_COUNT="${3:-100}"
-    FREQUENCY_MS="${4:-200}"
-    CRITICAL_PERCENTAGE="${5:-50}"
-    RISK_PERCENTAGE="${6:-10}"
-    NORMAL_PERCENTAGE="${7:-0}"
-    case "$CLIENT_HOST" in
-        elw-b238-07) HOST_GROUP=1 ;;
-        elw-b238-06) HOST_GROUP=2 ;;
-        elw-b238-05) HOST_GROUP=3 ;;
-        elw-b238-04) HOST_GROUP=4 ;;
-        elw-b238-03) HOST_GROUP=5 ;;
-        elw-b238-02) HOST_GROUP=6 ;;
-        *) HOST_GROUP="" ;;
-    esac
-else
-    CLIENT_HOST="${2:-}"
-    SERVER_HOST="${3:-}"
-    IMAGE_COUNT="${4:-100}"
-    FREQUENCY_MS="${5:-200}"
-    CRITICAL_PERCENTAGE="${6:-50}"
-    RISK_PERCENTAGE="${7:-10}"
-    NORMAL_PERCENTAGE="${8:-0}"
-fi
+CLIENT_HOST="$(hostname -s)"
+SERVER_HOST="$2"
+IMAGE_COUNT="${3:-100}"
+FREQUENCY_MS="${4:-200}"
+CRITICAL_PERCENTAGE="${5:-50}"
+RISK_PERCENTAGE="${6:-10}"
+NORMAL_PERCENTAGE="${7:-0}"
 CLIENT_CALLBACK_BASE_PORT="${CLIENT_CALLBACK_BASE_PORT:-41000}"
-TOTAL_BUS="${TOTAL_BUS:-}"
+TOTAL_BUS="${TOTAL_BUS:?Set TOTAL_BUS to the fleet size from the README.}"
 source "$ROOT_DIR/scripts/lab-run-common.sh"
 
-fail() {
-    echo "Error: $*" >&2
-    exit 2
-}
-
-[[ "$HOST_GROUP" =~ ^[1-6]$ ]] || fail "Usage: $0 auto <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent] [normal-percent] OR $0 <host-group-1..6> <client-host-ip> <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent] [normal-percent]"
-[[ "$CLIENT_HOST" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Provide this machine's reachable IP/hostname as argument 2."
-[[ "$SERVER_HOST" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Provide the server's reachable IP/hostname as argument 3."
-[[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ ]] || fail "image-count must be positive."
-[[ "$FREQUENCY_MS" =~ ^[0-9]+$ ]] || fail "frequency-ms must be non-negative."
-[[ "$CRITICAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail "Invalid critical percentage."
-[[ "$RISK_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail "Invalid risk percentage."
-[[ "$NORMAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail "Invalid normal percentage."
-(( CRITICAL_PERCENTAGE + RISK_PERCENTAGE + NORMAL_PERCENTAGE <= 100 )) || fail "Critical, risk, and normal percentages exceed 100."
-[[ -z "${NUM_BUS:-}" ]] || fail "NUM_BUS is no longer supported; set TOTAL_BUS to the fleet size."
-[[ "$TOTAL_BUS" =~ ^[1-9][0-9]*$ ]] || fail "Set TOTAL_BUS to a positive fleet size."
-[[ "$CLIENT_CALLBACK_BASE_PORT" =~ ^[1-9][0-9]*$ ]] \
-    || fail "CLIENT_CALLBACK_BASE_PORT must be a valid TCP port."
-(( ${#CLIENT_CALLBACK_BASE_PORT} <= 5 )) \
-    && (( CLIENT_CALLBACK_BASE_PORT <= 65535 )) || fail "CLIENT_CALLBACK_BASE_PORT must be between 1 and 65535."
-(( ${#TOTAL_BUS} <= 5 )) || fail "TOTAL_BUS exceeds the available TCP callback-port range."
+case "$CLIENT_HOST" in
+    elw-b238-07) HOST_GROUP=1 ;;
+    elw-b238-06) HOST_GROUP=2 ;;
+    elw-b238-05) HOST_GROUP=3 ;;
+    elw-b238-04) HOST_GROUP=4 ;;
+    elw-b238-03) HOST_GROUP=5 ;;
+    elw-b238-02) HOST_GROUP=6 ;;
+    *) echo "Unsupported client host: $CLIENT_HOST" >&2; exit 2 ;;
+esac
+[[ "$TOTAL_BUS" =~ ^[1-9][0-9]*$ ]] || { echo "TOTAL_BUS must be a positive integer." >&2; exit 2; }
 (( TOTAL_BUS <= 65536 - CLIENT_CALLBACK_BASE_PORT )) \
-    || fail "TOTAL_BUS exceeds the available TCP callback-port range starting at $CLIENT_CALLBACK_BASE_PORT."
+    || { echo "TOTAL_BUS exceeds the available callback-port range." >&2; exit 2; }
 per_group=$((TOTAL_BUS / 6))
 remainder=$((TOTAL_BUS % 6))
 HOST_BUS_COUNT="$per_group"
@@ -71,12 +40,8 @@ lab_init_run_context
 LOG_DIR="${LOG_DIR:-$LAB_HOST_RUN_DIR/clients-group-$HOST_GROUP}"
 
 client_jar="$ROOT_DIR/client/build/libs/client.jar"
-[[ -f "$client_jar" ]] || fail "Missing $client_jar; build on this machine first with ./gradlew build."
 mkdir -p "$LOG_DIR"
 METRICS_DIR="${METRICS_DIR:-$LOG_DIR/raw-metrics}"
-if [[ "$METRICS_DIR" != /* ]]; then
-    METRICS_DIR="$ROOT_DIR/$METRICS_DIR"
-fi
 mkdir -p "$METRICS_DIR"
 client_config="$LOG_DIR/client.cfg"
 printf 'BrokerRegistry.Proxy = BrokerRegistry: tcp -h %s -p 10000\nIce.Default.Host = %s\nIce.MessageSizeMax=10000\n' \

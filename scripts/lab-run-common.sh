@@ -20,13 +20,9 @@ lab_record_host_metadata() {
     local lock_file="$LAB_HOST_RUN_DIR/host-metadata.lock"
     local logical_cpu_count available_cpu_count physical_core_count
 
-    logical_cpu_count="$(getconf _NPROCESSORS_ONLN 2>/dev/null || true)"
-    available_cpu_count="$(nproc 2>/dev/null || true)"
-    physical_core_count="$(lscpu -p=SOCKET,CORE 2>/dev/null | awk -F, '$1 !~ /^#/ { cores[$1 ":" $2] = 1 } END { if (length(cores)) print length(cores) }')"
-
-    [[ "$logical_cpu_count" =~ ^[1-9][0-9]*$ ]] || logical_cpu_count="unknown"
-    [[ "$available_cpu_count" =~ ^[1-9][0-9]*$ ]] || available_cpu_count="$logical_cpu_count"
-    [[ "$physical_core_count" =~ ^[1-9][0-9]*$ ]] || physical_core_count="unknown"
+    logical_cpu_count="$(getconf _NPROCESSORS_ONLN)"
+    available_cpu_count="$(nproc)"
+    physical_core_count="$(lscpu -p=SOCKET,CORE | awk -F, '$1 !~ /^#/ { cores[$1 ":" $2] = 1 } END { print length(cores) }')"
 
     mkdir -p "$LAB_HOST_RUN_DIR"
     {

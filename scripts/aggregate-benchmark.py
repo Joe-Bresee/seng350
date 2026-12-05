@@ -3,7 +3,6 @@ import argparse
 import csv
 import math
 import statistics
-import sys
 from pathlib import Path
 
 
@@ -164,12 +163,9 @@ def read_notification_summaries(paths, expected_buses):
         if not bus_id or bus_id in seen_buses:
             raise ValueError(f"duplicate or empty bus ID in notification summaries: {bus_id}")
         seen_buses.add(bus_id)
-        try:
-            general_interest = int(row["general_interest_received"])
-            critical_actions = int(row["critical_actions_received"])
-            risk_notifications = int(row["risk_notifications_received"])
-        except (KeyError, ValueError) as exception:
-            raise ValueError(f"invalid notification counters in {path}") from exception
+        general_interest = int(row["general_interest_received"])
+        critical_actions = int(row["critical_actions_received"])
+        risk_notifications = int(row["risk_notifications_received"])
         if min(general_interest, critical_actions, risk_notifications) < 0:
             raise ValueError(f"negative notification count in {path}")
         received["general_interest"] += general_interest
@@ -202,101 +198,90 @@ def main():
     if len(arguments.raw_files) != arguments.bus_count:
         parser.error("the number of raw files must match bus-count")
 
-    try:
-        samples, buses = read_samples(arguments.raw_files, arguments.image_count)
-        if len(buses) != arguments.bus_count:
-            raise ValueError(f"found {len(buses)} distinct buses; expected {arguments.bus_count}")
-        callback_receipts = read_notification_summaries(
-            arguments.notification_summary, buses
-        )
-        latencies = [sample["latency_ms"] for sample in samples]
-        jitters = [sample["jitter_ms"] for sample in samples]
-        critical_latencies = [
-            sample["latency_ms"] for sample in samples if sample["tag"] == "CRITICAL"
-        ]
-        risk_latencies = [
-            sample["latency_ms"] for sample in samples if sample["tag"] == "RISK"
-        ]
-        normal_count = sum(sample["tag"] == "NORMAL" for sample in samples)
-        archived = sum(sample["archive_success"] for sample in samples)
-        notifications_expected = sum(sample["notification_expected"] for sample in samples)
-        general_interest = [
-            sample for sample in samples if sample["tag"] == "GENERALINTEREST"
-        ]
-        gi_expected = sum(sample["notification_expected"] for sample in general_interest)
-        gi_delivered = callback_receipts["general_interest"]
-        targeted_notifications_delivered = (
-            callback_receipts["critical_actions"] + callback_receipts["risk_notifications"]
-        )
-        targeted_notifications_expected = sum(
-            sample["notification_expected"]
-            for sample in samples if sample["tag"] in ("CRITICAL", "RISK")
-        )
-        notifications_delivered = gi_delivered + targeted_notifications_delivered
-        targeted_notifications = [
-            sample for sample in samples if sample["tag"] in ("CRITICAL", "RISK")
-        ]
+    samples, buses = read_samples(arguments.raw_files, arguments.image_count)
+    if len(buses) != arguments.bus_count:
+        raise ValueError(f"found {len(buses)} distinct buses; expected {arguments.bus_count}")
+    callback_receipts = read_notification_summaries(arguments.notification_summary, buses)
+    latencies = [sample["latency_ms"] for sample in samples]
+    jitters = [sample["jitter_ms"] for sample in samples]
+    critical_latencies = [
+        sample["latency_ms"] for sample in samples if sample["tag"] == "CRITICAL"
+    ]
+    risk_latencies = [
+        sample["latency_ms"] for sample in samples if sample["tag"] == "RISK"
+    ]
+    normal_count = sum(sample["tag"] == "NORMAL" for sample in samples)
+    archived = sum(sample["archive_success"] for sample in samples)
+    notifications_expected = sum(sample["notification_expected"] for sample in samples)
+    general_interest = [
+        sample for sample in samples if sample["tag"] == "GENERALINTEREST"
+    ]
+    gi_expected = sum(sample["notification_expected"] for sample in general_interest)
+    gi_delivered = callback_receipts["general_interest"]
+    targeted_notifications_delivered = (
+        callback_receipts["critical_actions"] + callback_receipts["risk_notifications"]
+    )
+    targeted_notifications_expected = sum(
+        sample["notification_expected"]
+        for sample in samples if sample["tag"] in ("CRITICAL", "RISK")
+    )
+    notifications_delivered = gi_delivered + targeted_notifications_delivered
 
-        summary = {
-            "bus_count": arguments.bus_count,
-            "run": arguments.run,
-            "dispatched": len(samples),
-            "archived": archived,
-            "archive_success_rate": rate(archived, len(samples)),
-            "notifications_expected": notifications_expected,
-            "notifications_delivered": notifications_delivered,
-            "notification_success_rate": rate(notifications_delivered, notifications_expected),
-            "targeted_notification_message_success_rate": rate(
-                targeted_notifications_delivered, targeted_notifications_expected,
-            ),
-            "general_interest_expected": gi_expected,
-            "general_interest_delivered": gi_delivered,
-            "general_interest_delivery_rate": rate(gi_delivered, gi_expected),
-            "duration_seconds": arguments.duration_seconds,
-            "throughput_msg_per_sec": archived / arguments.duration_seconds,
-            "mean_ack_latency_ms": statistics.mean(latencies) if latencies else 0.0,
-            "p95_ack_latency_ms": percentile95(latencies),
-            "latency_stddev_ms": statistics.pstdev(latencies) if latencies else 0.0,
-            "mean_jitter_ms": statistics.mean(jitters) if jitters else 0.0,
-            "p95_jitter_ms": percentile95(jitters),
-            "critical_count": len(critical_latencies),
-            "critical_mean_ack_latency_ms": (
-                statistics.mean(critical_latencies) if critical_latencies else 0.0
-            ),
-            "critical_p95_ack_latency_ms": percentile95(critical_latencies),
-            "critical_latency_stddev_ms": (
-                statistics.pstdev(critical_latencies) if critical_latencies else 0.0
-            ),
-            "risk_count": len(risk_latencies),
-            "risk_mean_ack_latency_ms": (
-                statistics.mean(risk_latencies) if risk_latencies else 0.0
-            ),
-            "risk_p95_ack_latency_ms": percentile95(risk_latencies),
-            "risk_latency_stddev_ms": (
-                statistics.pstdev(risk_latencies) if risk_latencies else 0.0
-            ),
-            "normal_count": normal_count,
-        }
-        ensure_csv_header(arguments.raw_output, COMBINED_RAW_FIELDS)
-        ensure_csv_header(arguments.summary_output, SUMMARY_FIELDS)
-        with arguments.raw_output.open("a", newline="", encoding="utf-8") as output_file:
-            writer = csv.DictWriter(output_file, fieldnames=COMBINED_RAW_FIELDS)
-            for sample in samples:
-                row = {
-                    "bus_count": arguments.bus_count,
-                    "run": arguments.run,
-                    **sample,
-                    "success": sample["archive_success"],
-                    "success_rate": sample["archive_success_rate"],
-                }
-                writer.writerow(row)
-        with arguments.summary_output.open("a", newline="", encoding="utf-8") as output_file:
-            writer = csv.DictWriter(output_file, fieldnames=SUMMARY_FIELDS)
-            writer.writerow(summary)
-    except (OSError, ValueError, csv.Error) as exception:
-        print(f"Unable to aggregate benchmark: {exception}", file=sys.stderr)
-        return 1
-    return 0
+    summary = {
+        "bus_count": arguments.bus_count,
+        "run": arguments.run,
+        "dispatched": len(samples),
+        "archived": archived,
+        "archive_success_rate": rate(archived, len(samples)),
+        "notifications_expected": notifications_expected,
+        "notifications_delivered": notifications_delivered,
+        "notification_success_rate": rate(notifications_delivered, notifications_expected),
+        "targeted_notification_message_success_rate": rate(
+            targeted_notifications_delivered, targeted_notifications_expected,
+        ),
+        "general_interest_expected": gi_expected,
+        "general_interest_delivered": gi_delivered,
+        "general_interest_delivery_rate": rate(gi_delivered, gi_expected),
+        "duration_seconds": arguments.duration_seconds,
+        "throughput_msg_per_sec": archived / arguments.duration_seconds,
+        "mean_ack_latency_ms": statistics.mean(latencies) if latencies else 0.0,
+        "p95_ack_latency_ms": percentile95(latencies),
+        "latency_stddev_ms": statistics.pstdev(latencies) if latencies else 0.0,
+        "mean_jitter_ms": statistics.mean(jitters) if jitters else 0.0,
+        "p95_jitter_ms": percentile95(jitters),
+        "critical_count": len(critical_latencies),
+        "critical_mean_ack_latency_ms": (
+            statistics.mean(critical_latencies) if critical_latencies else 0.0
+        ),
+        "critical_p95_ack_latency_ms": percentile95(critical_latencies),
+        "critical_latency_stddev_ms": (
+            statistics.pstdev(critical_latencies) if critical_latencies else 0.0
+        ),
+        "risk_count": len(risk_latencies),
+        "risk_mean_ack_latency_ms": (
+            statistics.mean(risk_latencies) if risk_latencies else 0.0
+        ),
+        "risk_p95_ack_latency_ms": percentile95(risk_latencies),
+        "risk_latency_stddev_ms": (
+            statistics.pstdev(risk_latencies) if risk_latencies else 0.0
+        ),
+        "normal_count": normal_count,
+    }
+    ensure_csv_header(arguments.raw_output, COMBINED_RAW_FIELDS)
+    ensure_csv_header(arguments.summary_output, SUMMARY_FIELDS)
+    with arguments.raw_output.open("a", newline="", encoding="utf-8") as output_file:
+        writer = csv.DictWriter(output_file, fieldnames=COMBINED_RAW_FIELDS)
+        for sample in samples:
+            row = {
+                "bus_count": arguments.bus_count,
+                "run": arguments.run,
+                **sample,
+                "success": sample["archive_success"],
+                "success_rate": sample["archive_success_rate"],
+            }
+            writer.writerow(row)
+    with arguments.summary_output.open("a", newline="", encoding="utf-8") as output_file:
+        csv.DictWriter(output_file, fieldnames=SUMMARY_FIELDS).writerow(summary)
 
 
 if __name__ == "__main__":

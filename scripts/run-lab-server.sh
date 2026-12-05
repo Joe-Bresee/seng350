@@ -8,18 +8,6 @@ lab_init_run_context
 LOG_DIR="${LOG_DIR:-$LAB_HOST_RUN_DIR/server}"
 STORAGE_ROOT="${STORAGE_ROOT:-$ROOT_DIR/storage/lab/$LAB_RUN_ID/$LAB_HOST_NAME/server}"
 
-if [[ ! "$SERVER_HOST" =~ ^[A-Za-z0-9._-]+$ ]]; then
-    echo "Usage: $0 <server-host-ip-or-name>" >&2
-    exit 2
-fi
-
-for jar in "$ROOT_DIR/broker/build/libs/broker.jar" "$ROOT_DIR/server/build/libs/server.jar"; do
-    if [[ ! -f "$jar" ]]; then
-        echo "Missing $jar. Build the project first with ./gradlew build." >&2
-        exit 1
-    fi
-done
-
 mkdir -p "$LOG_DIR" "$STORAGE_ROOT"
 broker_config="$LOG_DIR/broker.cfg"
 server_config="$LOG_DIR/server.cfg"
