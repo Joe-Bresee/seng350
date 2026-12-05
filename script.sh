@@ -11,31 +11,11 @@ RISK_PERCENTAGE="${RISK_PERCENTAGE:-0}"
 NORMAL_PERCENTAGE="${NORMAL_PERCENTAGE:-0}"
 BUS_COUNT="${BUS_COUNT:-3}"
 RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
-HOST_NAME="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
+HOST_NAME="$(hostname -s)"
 LOG_DIR="${LOG_DIR:-experiments/script-run/${HOST_NAME}/${RUN_ID}}"
 STORAGE_ROOT="${STORAGE_ROOT:-storage/script-run/${HOST_NAME}/${RUN_ID}}"
 STARTUP_TIMEOUT_SECONDS="${STARTUP_TIMEOUT_SECONDS:-30}"
-
-if ! [[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ && "$FREQUENCY_MS" =~ ^[0-9]+$ \
-        && "$BUS_COUNT" =~ ^[1-9][0-9]*$ \
-        && "$CRITICAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ \
-        && "$RISK_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ \
-        && "$NORMAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ \
-        && "$STARTUP_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] \
-        || (( CRITICAL_PERCENTAGE + RISK_PERCENTAGE + NORMAL_PERCENTAGE > 100 )); then
-    echo "IMAGE_COUNT/BUS_COUNT/STARTUP_TIMEOUT_SECONDS must be positive." >&2
-    echo "FREQUENCY_MS must be non-negative; critical, risk, and normal percentages must total at most 100." >&2
-    exit 2
-fi
-
-if [[ -z "${CLIENT_COMPLETION_TIMEOUT_SECONDS:-}" ]]; then
-    CLIENT_COMPLETION_TIMEOUT_SECONDS=$((IMAGE_COUNT * FREQUENCY_MS / 1000
-        + STARTUP_TIMEOUT_SECONDS + 30))
-fi
-if ! [[ "$CLIENT_COMPLETION_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]]; then
-    echo "CLIENT_COMPLETION_TIMEOUT_SECONDS must be a positive integer." >&2
-    exit 2
-fi
+CLIENT_COMPLETION_TIMEOUT_SECONDS="${CLIENT_COMPLETION_TIMEOUT_SECONDS:-$((IMAGE_COUNT * FREQUENCY_MS / 1000 + STARTUP_TIMEOUT_SECONDS + 30))}"
 
 mkdir -p "$LOG_DIR" "$STORAGE_ROOT"
 start_signal="$LOG_DIR/start.signal"

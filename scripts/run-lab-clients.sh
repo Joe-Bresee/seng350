@@ -22,19 +22,11 @@ case "$CLIENT_HOST" in
     elw-b238-02) HOST_GROUP=6 ;;
     *) echo "Unsupported client host: $CLIENT_HOST" >&2; exit 2 ;;
 esac
-[[ "$TOTAL_BUS" =~ ^[1-9][0-9]*$ ]] || { echo "TOTAL_BUS must be a positive integer." >&2; exit 2; }
-(( TOTAL_BUS <= 65536 - CLIENT_CALLBACK_BASE_PORT )) \
-    || { echo "TOTAL_BUS exceeds the available callback-port range." >&2; exit 2; }
-per_group=$((TOTAL_BUS / 6))
-remainder=$((TOTAL_BUS % 6))
-HOST_BUS_COUNT="$per_group"
-(( HOST_GROUP <= remainder )) && ((HOST_BUS_COUNT += 1))
-clients_before_group=$(((HOST_GROUP - 1) * per_group))
-if (( HOST_GROUP - 1 < remainder )); then
-    clients_before_group=$((clients_before_group + HOST_GROUP - 1))
-else
-    clients_before_group=$((clients_before_group + remainder))
-fi
+HOST_BUS_COUNT="$(lab_group_bus_count "$TOTAL_BUS" "$HOST_GROUP")"
+clients_before_group=0
+for ((g = 1; g < HOST_GROUP; g++)); do
+    clients_before_group=$((clients_before_group + $(lab_group_bus_count "$TOTAL_BUS" "$g")))
+done
 callback_port_start=$((CLIENT_CALLBACK_BASE_PORT + clients_before_group))
 lab_init_run_context
 LOG_DIR="${LOG_DIR:-$LAB_HOST_RUN_DIR/clients-group-$HOST_GROUP}"
@@ -79,19 +71,10 @@ fi
 pids=()
 bus_ids=()
 cleanup() {
-    local pid
-    for pid in "${pids[@]}"; do
-        if kill -0 "$pid" 2>/dev/null; then
-            kill "$pid" 2>/dev/null || true
-        fi
-    done
-    for pid in "${pids[@]}"; do
-        wait "$pid" 2>/dev/null || true
-    done
+    kill "${pids[@]}" 2>/dev/null || true
+    wait "${pids[@]}" 2>/dev/null || true
 }
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap cleanup EXIT INT TERM
 
 for ((slot = 1; slot <= HOST_BUS_COUNT; slot++)); do
     bus_id="lab-bus-g${HOST_GROUP}-${slot}"

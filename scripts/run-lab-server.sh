@@ -27,20 +27,10 @@ EOF
 broker_pid=""
 server_pid=""
 cleanup() {
-    for pid in "$server_pid" "$broker_pid"; do
-        if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
-            kill "$pid" 2>/dev/null || true
-        fi
-    done
-    for pid in "$server_pid" "$broker_pid"; do
-        if [[ -n "$pid" ]]; then
-            wait "$pid" 2>/dev/null || true
-        fi
-    done
+    kill "$server_pid" "$broker_pid" 2>/dev/null || true
+    wait "$server_pid" "$broker_pid" 2>/dev/null || true
 }
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap cleanup EXIT INT TERM
 
 wait_for_log() {
     local pid="$1" log="$2" marker="$3" name="$4"

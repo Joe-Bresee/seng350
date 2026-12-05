@@ -2,54 +2,27 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUN_ID="${1:-}"
-DURATION_SECONDS="${2:-}"
-shift $(( $# >= 2 ? 2 : $# ))
+RUN_ID="${1:?Usage: $0 <run-id> <fleet-duration-seconds> [client-host-1 ... client-host-6]}"
+DURATION_SECONDS="${2:?Usage: $0 <run-id> <fleet-duration-seconds> [client-host-1 ... client-host-6]}"
+shift 2
 
-fail() {
-    echo "Error: $*" >&2
-    echo "Usage: $0 <run-id> <fleet-duration-seconds> [client-host-1 ... client-host-6]" >&2
-    exit 2
-}
-
-[[ "$RUN_ID" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Provide a valid RUN_ID."
-[[ "$DURATION_SECONDS" =~ ^[0-9]+([.][0-9]+)?$ ]] || fail "Duration must be a positive number of seconds."
-python3 - "$DURATION_SECONDS" <<'PY' || fail "Duration must be a positive finite number of seconds."
-import math
-import sys
-value = float(sys.argv[1])
-raise SystemExit(0 if math.isfinite(value) and value > 0 else 1)
-PY
+source "$ROOT_DIR/scripts/lab-run-common.sh"
 
 CLIENT_HOSTS=(elw-b238-07 elw-b238-06 elw-b238-05 elw-b238-04 elw-b238-03 elw-b238-02)
 SERVER_MACHINE="${SERVER_MACHINE:-elw-b238-09}"
 DISPLAY_MACHINE="${DISPLAY_MACHINE:-elw-b238-08}"
 if (( $# > 0 )); then
-    (( $# == 6 )) || fail "Provide either zero or six client hostnames."
     CLIENT_HOSTS=("$@")
 fi
-for host in "${CLIENT_HOSTS[@]}"; do
-    [[ "$host" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid client hostname: $host"
-done
-[[ "$SERVER_MACHINE" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid server machine hostname: $SERVER_MACHINE"
-[[ "$DISPLAY_MACHINE" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid display machine hostname: $DISPLAY_MACHINE"
 
-TOTAL_BUS="${TOTAL_BUS:-}"
-[[ "$TOTAL_BUS" =~ ^[1-9][0-9]*$ ]] || fail "Set TOTAL_BUS to the positive fleet size used for the run."
-(( ${#TOTAL_BUS} <= 5 && TOTAL_BUS <= 65535 )) \
-    || fail "TOTAL_BUS exceeds the supported TCP port range."
-per_group=$((TOTAL_BUS / 6))
-remainder=$((TOTAL_BUS % 6))
+TOTAL_BUS="${TOTAL_BUS:?Set TOTAL_BUS to the fleet size used for the run.}"
 GROUP_BUS_COUNTS=()
 for group in {1..6}; do
-    count="$per_group"
-    (( group <= remainder )) && ((count += 1))
-    GROUP_BUS_COUNTS+=("$count")
+    GROUP_BUS_COUNTS+=("$(lab_group_bus_count "$TOTAL_BUS" "$group")")
 done
 EXPECTED_BUS_COUNT="$TOTAL_BUS"
 
 IMAGE_COUNT="${IMAGE_COUNT:-100}"
-[[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ ]] || fail "IMAGE_COUNT must be a positive integer."
 OUTPUT_DIR="${OUTPUT_DIR:-$ROOT_DIR/experiments/$RUN_ID/aggregate}"
 if [[ "$OUTPUT_DIR" != /* ]]; then
     OUTPUT_DIR="$ROOT_DIR/$OUTPUT_DIR"
@@ -75,18 +48,12 @@ for group in {1..6}; do
         source_file="$ROOT_DIR/experiments/$RUN_ID/$host/clients-group-$group/raw-metrics/$bus_id.csv"
         local_file="$COLLECTED_DIR/$bus_id.csv"
         echo "Collecting $bus_id from $host"
-        if [[ ! -f "$source_file" ]]; then
-            fail "Could not find $source_file (ensure all run data is present in this checkout)."
-        fi
         cp "$source_file" "$local_file"
         raw_files+=("$local_file")
 
         source_summary="$ROOT_DIR/experiments/$RUN_ID/$host/clients-group-$group/raw-metrics/$bus_id-notifications.csv"
         local_summary="$COLLECTED_DIR/$bus_id-notifications.csv"
         echo "Collecting callback receipt counts for $bus_id from $host"
-        if [[ ! -f "$source_summary" ]]; then
-            fail "Could not find $source_summary (ensure the client completed the asynchronous-notification drain)."
-        fi
         cp "$source_summary" "$local_summary"
         notification_summary_args+=(--notification-summary "$local_summary")
     done
@@ -100,12 +67,8 @@ done
         source_file="$ROOT_DIR/experiments/$RUN_ID/$host/host-metadata.csv"
         local_file="$COLLECTED_HOST_METADATA_DIR/$role-$host.csv"
         echo "Collecting $role CPU metadata from $host" >&2
-        if [[ ! -f "$source_file" ]]; then
-            fail "Could not find $source_file (ensure all run data is present in this checkout)."
-        fi
         cp "$source_file" "$local_file"
         IFS=, read -r metadata_hostname physical_cores online_logical available_logical < <(tail -n 1 "$local_file")
-        [[ "$metadata_hostname" == "$host" ]] || fail "Host metadata hostname mismatch in $local_file."
         printf '%s,%s,%s,%s,%s\n' "$role" "$metadata_hostname" "$physical_cores" "$online_logical" "$available_logical"
     done
     for group in {1..6}; do
@@ -113,12 +76,8 @@ done
         source_file="$ROOT_DIR/experiments/$RUN_ID/$host/host-metadata.csv"
         local_file="$COLLECTED_HOST_METADATA_DIR/client-group-$group-$host.csv"
         echo "Collecting client CPU metadata from $host" >&2
-        if [[ ! -f "$source_file" ]]; then
-            fail "Could not find $source_file (ensure all run data is present in this checkout)."
-        fi
         cp "$source_file" "$local_file"
         IFS=, read -r metadata_hostname physical_cores online_logical available_logical < <(tail -n 1 "$local_file")
-        [[ "$metadata_hostname" == "$host" ]] || fail "Host metadata hostname mismatch in $local_file."
         printf 'client-group-%s,%s,%s,%s,%s\n' "$group" "$metadata_hostname" "$physical_cores" "$online_logical" "$available_logical"
     done
 } > "$HOST_ENVIRONMENT_OUTPUT"
