@@ -50,6 +50,7 @@ SUMMARY_FIELDS = [
     "risk_mean_ack_latency_ms",
     "risk_p95_ack_latency_ms",
     "risk_latency_stddev_ms",
+    "normal_count",
 ]
 
 COMBINED_RAW_FIELDS = [
@@ -162,6 +163,7 @@ def main():
         risk_latencies = [
             sample["latency_ms"] for sample in samples if sample["tag"] == "RISK"
         ]
+        normal_count = sum(sample["tag"] == "NORMAL" for sample in samples)
         archived = sum(sample["archive_success"] for sample in samples)
         notifications_expected = sum(sample["notification_expected"] for sample in samples)
         notifications_delivered = sum(sample["notification_delivered"] for sample in samples)
@@ -209,6 +211,7 @@ def main():
             "risk_latency_stddev_ms": (
                 statistics.pstdev(risk_latencies) if risk_latencies else 0.0
             ),
+            "normal_count": normal_count,
         }
         ensure_csv_header(arguments.raw_output, COMBINED_RAW_FIELDS)
         ensure_csv_header(arguments.summary_output, SUMMARY_FIELDS)

@@ -35,7 +35,7 @@ The run ID identifies output under `experiments/<RUN_ID>/`; it does not transfer
 Each client command takes these positional arguments:
 
 ```text
-<auto> <server-host> <images-per-bus> <interval-ms> <critical-percent> <risk-percent>
+<auto> <server-host> <images-per-bus> <interval-ms> <critical-percent> <risk-percent> [normal-percent]
 ```
 
 The environment variable `TOTAL_BUS` distributes an exact fleet size as evenly as possible across six client hosts. Set it to the same value in the synchronized client panes. It supports up to 600 clients (100 per host). `NUM_BUS` instead sets a per-host client count; it must not be set together with `TOTAL_BUS`. If using different `NUM_BUS` values on hosts, remember the six counts in host-group order for collection.
@@ -48,7 +48,7 @@ The environment variable `TOTAL_BUS` distributes an exact fleet size as evenly a
 
 Host-group order is machines `elw-b238-07`, `-06`, `-05`, `-04`, `-03`, `-02`. For a target smaller than six, some hosts are assigned zero clients and their launchers exit successfully without starting a client. `TOTAL_BUS` is the easiest choice when broadcasting one identical command to all six synchronized tmux panes.
 
-The load generator's `IMAGE_COUNT` is images per bus, not total messages. Approximate total dispatched messages are `TOTAL_BUS * IMAGE_COUNT`. The event tags are assigned deterministically in each client's sequence: critical and risk counts are rounded down from their percentages; the remainder is `GENERALINTEREST`. For example, 100 images with 50% critical and 10% risk gives 50 `CRITICAL`, 10 `RISK`, and 40 `GENERALINTEREST` per bus. Interval `200` means each client waits 200 ms after each synchronous send completes; interval `0` is unpaced saturation, not a fixed offered rate.
+The load generator's `IMAGE_COUNT` is images per bus, not total messages. Approximate total dispatched messages are `TOTAL_BUS * IMAGE_COUNT`. The event tags are assigned deterministically in each client's sequence: critical, risk, and normal counts are rounded down from their percentages; the remainder is `GENERALINTEREST`. `NORMAL` messages are archived and acknowledged without generating an alert or client notification. For example, 100 images with 50% critical, 10% risk, and 10% normal gives 50 `CRITICAL`, 10 `RISK`, 10 `NORMAL`, and 30 `GENERALINTEREST` per bus. Interval `200` means each client waits 200 ms after each synchronous send completes; interval `0` is unpaced saturation, not a fixed offered rate.
 
 ## Start the server
 
@@ -87,10 +87,10 @@ The displays listen on callback ports 42000 and 42001. Verify both windows/proce
 Start all six client hosts around the same time. For example, open a local tmux session with one pane per client host, SSH into each machine, and change to the project directory. Enable synchronized panes only after each pane is connected and ready. Then submit this command once to all panes:
 
 ```bash
-RUN_ID=20261204-10bus-mixed TOTAL_BUS=10 bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
+RUN_ID=20261204-10bus-mixed TOTAL_BUS=10 bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10 10
 ```
 
-This runs 10 buses, 100 images per bus (1,000 messages total), a 200 ms post-send interval, and 50% critical / 10% risk / 40% general-interest event mix. Repeat for 50 and 100 buses by changing `TOTAL_BUS` and the run ID. The script starts one process per bus assigned to that host; each host launcher waits until its processes complete.
+This runs 10 buses, 100 images per bus (1,000 messages total), a 200 ms post-send interval, and 50% critical / 10% risk / 10% normal / 30% general-interest event mix. Omit the final normal percentage (or pass `0`) to disable normal events. Repeat for 50 and 100 buses by changing `TOTAL_BUS` and the run ID. The script starts one process per bus assigned to that host; each host launcher waits until its processes complete.
 
 To set a count independently on each host instead, use `NUM_BUS` with no `TOTAL_BUS`, for example `RUN_ID=... NUM_BUS=2 bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10`. This starts two buses on each host (12 fleet-wide), so it is not an exact 10-bus configuration. If setting different per-host values, set `NUM_BUS=0` is not accepted; leave a host out by using a fleet `TOTAL_BUS` distribution instead.
 
@@ -111,7 +111,8 @@ Use a new run ID for every scenario and repetition. Keep image count, interval, 
 | Functional broadcast path | 10 | 20 | 200 ms | 0% | 0% | 100% general-interest |
 | Targeted critical alert path | 10 | 20 | 200 ms | 100% | 0% | 100% critical |
 | Targeted risk path | 10 | 20 | 200 ms | 0% | 100% | 100% risk |
-| Mixed integration | 10 | 100 | 200 ms | 50% | 10% | 40% general-interest, 10% risk, 50% critical |
+| Normal archive/no-alert path | 10 | 20 | 200 ms | 0% | 0% | Set normal to 100%; no alerts |
+| Mixed integration | 10 | 100 | 200 ms | 50% | 10% | Set normal to 10%; 30% general-interest, 10% risk, 10% normal, 50% critical |
 | Scale benchmark | 10, 50, 100 | 200-500 | 200 ms | 50% | 10% | 40/10/50 mix |
 | Saturation benchmark | 10, 50, 100 | 200-500 | 0 ms | 50% | 10% | 40/10/50 mix |
 | Broadcast fan-out | 100 | 200-500 | 0 ms | 0% | 0% | 100% general-interest |
@@ -143,8 +144,21 @@ experiments/<RUN_ID>/aggregate/collected-raw/   downloaded per-bus CSV files
 experiments/<RUN_ID>/aggregate/raw-messages.csv combined per-message data
 experiments/<RUN_ID>/aggregate/run-summary.csv  calculated run metrics
 experiments/<RUN_ID>/aggregate/host-allocation.csv
+experiments/<RUN_ID>/aggregate/host-environment.csv  CPU counts for server, display, and each client host
+experiments/<RUN_ID>/aggregate/collected-host-metadata/ original per-host CPU metadata files
 experiments/<RUN_ID>/aggregate/report/          plots, scale summary, workbook
 ```
+
+Each role launcher records one host metadata CSV under
+`experiments/<RUN_ID>/<hostname>/host-metadata.csv`. The collector retrieves
+metadata from the server (`SERVER_MACHINE`, default `elw-b238-09`), display
+(`DISPLAY_MACHINE`, default `elw-b238-08`), and all six client hosts. Set
+`SERVER_MACHINE` and `DISPLAY_MACHINE` if your lab hostnames differ; client
+hostnames can be supplied using the collector's existing six-host arguments.
+The aggregate distinguishes physical cores, online logical CPUs, and logical
+CPUs available to the process (`nproc`). Run each role launcher on every
+machine, including client hosts assigned zero buses, before collection so the
+corresponding host metadata exists.
 
 The report directory contains `throughput.svg`, `critical-latency.svg`,
 `jitter.svg`, `success-rates.svg`, `scale-summary.csv`, and
@@ -175,5 +189,5 @@ The run summary includes archived throughput using the measured fleet duration; 
 - The client CSV records synchronous send-to-acknowledgement latency; that acknowledgement covers archiving and notification handling. The CSV does not provide a separate server-side timestamp for image identification, so describe this measurement precisely as acknowledgement/alert-path latency.
 - The collector's primary jitter value is latency standard deviation (`latency_stddev_ms`). It also reports the per-message absolute change from the preceding latency as a separate jitter series. State which one each chart uses.
 - The measured success rates are archiving and notification delivery. General-interest broadcast delivery is aggregated separately. Preserve the client completion summaries to aid diagnosis.
-- For every result, record run ID, host allocation, client and image counts, event mix, interval, measured duration, Git revision, Java version, CPU core count, memory, OS, server thread-pool settings, and any network/display issue. The launch manifests record effective script arguments; add hardware/runtime details to the report notes or an accompanying run record.
+- For every result, record run ID, host allocation, client and image counts, event mix, interval, measured duration, Git revision, Java version, CPU core count, memory, OS, server thread-pool settings, and any network/display issue. The aggregate `host-environment.csv` records physical cores and logical CPU counts per role host; add memory, OS, Java version, Git revision, and any issues to the report notes or an accompanying run record.
 - Do not combine CSVs from different run IDs or use the same output directory for repeated measurements. One new run ID per repetition keeps the collected evidence isolated.

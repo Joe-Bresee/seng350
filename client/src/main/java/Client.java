@@ -19,7 +19,7 @@ public class Client {
         if (args.length < 4) {
             System.err.println("Usage: Client <busId> <imageCount> <frequencyMs> "
                     + "<criticalPercentage> [metricsCsv] [startSignalFile] "
-                    + "[riskPercentage] [completionSignalFile]");
+                    + "[riskPercentage] [completionSignalFile] [normalPercentage]");
             return;
         }
 
@@ -29,7 +29,9 @@ public class Client {
         int criticalPercentage = Integer.parseInt(args[3]);
         int riskPercentage = args.length > 6 ? Integer.parseInt(args[6]) : 0;
         String completionSignalFile = args.length > 7 ? args[7] : null;
-        validateArguments(busId, imageCount, frequencyMs, criticalPercentage, riskPercentage);
+        int normalPercentage = args.length > 8 ? Integer.parseInt(args[8]) : 0;
+        validateArguments(busId, imageCount, frequencyMs, criticalPercentage, riskPercentage,
+            normalPercentage);
         Path metricsPath = args.length > 4 && !args[4].isEmpty() ? Paths.get(args[4]) : null;
         String startSignalFile = args.length > 5 ? args[5] : null;
 
@@ -71,6 +73,7 @@ public class Client {
                 long generalInterestDelivered = 0;
                 long criticalAlerts = 0;
                 long riskAlerts = 0;
+                long normalMessages = 0;
                 double meanLatencyMs = 0;
                 double latencyM2 = 0;
                 long samples = 0;
@@ -86,7 +89,8 @@ public class Client {
                     }
 
                     for (int i = 0; i < imageCount; i++) {
-                        String tag = eventTag(i, imageCount, criticalPercentage, riskPercentage);
+                        String tag = eventTag(i, imageCount, criticalPercentage, riskPercentage,
+                            normalPercentage);
                         String messageId = busId + "-" + UUID.randomUUID();
                         byte[] image = ScreenshotCapture.capture(busId, i + 1);
                         Demo.ImageMessage message = new Demo.ImageMessage(
@@ -139,6 +143,8 @@ public class Client {
                             criticalAlerts++;
                         } else if ("RISK".equals(tag)) {
                             riskAlerts++;
+                        } else if ("NORMAL".equals(tag)) {
+                            normalMessages++;
                         }
 
                         long elapsedNanos = System.nanoTime() - batchStart;
@@ -172,13 +178,15 @@ public class Client {
                                 + "notificationDeliveryRate=%.4f "
                                 + "notificationMessageSuccessRate=%.4f generalInterestExpected=%d "
                                 + "generalInterestDelivered=%d criticalAlerts=%d riskAlerts=%d "
+                                + "normalMessages=%d "
                                 + "meanAcknowledgementLatencyMs=%.3f latencyStdDevMs=%.3f "
                                 + "throughput=%.2f msg/sec%n",
                         busId, imageCount, archivedMessages,
                         (double) archivedMessages / imageCount, notificationExpected,
                         notificationDelivered, notificationDeliveryRate,
                         notificationMessageSuccessRate, generalInterestExpected,
-                        generalInterestDelivered, criticalAlerts, riskAlerts, meanLatencyMs,
+                        generalInterestDelivered, criticalAlerts, riskAlerts, normalMessages,
+                        meanLatencyMs,
                         jitterStdDevMs, throughput);
 
                 boolean workloadSuccessful = archivedMessages == imageCount
@@ -206,16 +214,18 @@ public class Client {
     }
 
     private static void validateArguments(String busId, int imageCount, int frequencyMs,
-                                          int criticalPercentage, int riskPercentage) {
+                                          int criticalPercentage, int riskPercentage,
+                                          int normalPercentage) {
         if (busId == null || !busId.matches("[A-Za-z0-9._-]+")
                 || ".".equals(busId) || "..".equals(busId)
                 || imageCount < 1 || frequencyMs < 0
                 || criticalPercentage < 0 || criticalPercentage > 100
                 || riskPercentage < 0 || riskPercentage > 100
-                || criticalPercentage + riskPercentage > 100) {
+                || normalPercentage < 0 || normalPercentage > 100
+                || criticalPercentage + riskPercentage + normalPercentage > 100) {
             throw new IllegalArgumentException(
-                    "imageCount must be positive, frequencyMs non-negative, and critical/risk "
-                            + "percentages must be non-negative and total at most 100");
+                    "imageCount must be positive, frequencyMs non-negative, and critical/risk/normal "
+                        + "percentages must be non-negative and total at most 100");
         }
     }
 
@@ -242,14 +252,19 @@ public class Client {
     }
 
     private static String eventTag(int sequence, int count,
-                                   int criticalPercentage, int riskPercentage) {
+                                   int criticalPercentage, int riskPercentage,
+                                   int normalPercentage) {
         int criticalCount = (int) ((long) count * criticalPercentage / 100);
         int riskCount = (int) ((long) count * riskPercentage / 100);
-        int generalInterestCount = count - criticalCount - riskCount;
+        int normalCount = (int) ((long) count * normalPercentage / 100);
+        int generalInterestCount = count - criticalCount - riskCount - normalCount;
         if (sequence < generalInterestCount) {
             return "GENERALINTEREST";
         }
-        if (sequence < generalInterestCount + riskCount) {
+        if (sequence < generalInterestCount + normalCount) {
+            return "NORMAL";
+        }
+        if (sequence < generalInterestCount + normalCount + riskCount) {
             return "RISK";
         }
         return "CRITICAL";

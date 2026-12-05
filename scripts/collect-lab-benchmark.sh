@@ -22,6 +22,8 @@ raise SystemExit(0 if math.isfinite(value) and value > 0 else 1)
 PY
 
 CLIENT_HOSTS=(elw-b238-07 elw-b238-06 elw-b238-05 elw-b238-04 elw-b238-03 elw-b238-02)
+SERVER_MACHINE="${SERVER_MACHINE:-elw-b238-09}"
+DISPLAY_MACHINE="${DISPLAY_MACHINE:-elw-b238-08}"
 if (( $# > 0 )); then
     (( $# == 6 )) || fail "Provide either zero or six client hostnames."
     CLIENT_HOSTS=("$@")
@@ -29,6 +31,8 @@ fi
 for host in "${CLIENT_HOSTS[@]}"; do
     [[ "$host" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid client hostname: $host"
 done
+[[ "$SERVER_MACHINE" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid server machine hostname: $SERVER_MACHINE"
+[[ "$DISPLAY_MACHINE" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid display machine hostname: $DISPLAY_MACHINE"
 
 TOTAL_BUS="${TOTAL_BUS:-}"
 BUS_COUNTS="${BUS_COUNTS:-}"
@@ -76,8 +80,10 @@ COLLECTED_DIR="$OUTPUT_DIR/collected-raw"
 RAW_OUTPUT="$OUTPUT_DIR/raw-messages.csv"
 SUMMARY_OUTPUT="$OUTPUT_DIR/run-summary.csv"
 ALLOCATION_OUTPUT="$OUTPUT_DIR/host-allocation.csv"
+HOST_ENVIRONMENT_OUTPUT="$OUTPUT_DIR/host-environment.csv"
+COLLECTED_HOST_METADATA_DIR="$OUTPUT_DIR/collected-host-metadata"
 REPORT_DIR="$OUTPUT_DIR/report"
-mkdir -p "$COLLECTED_DIR" "$REPORT_DIR"
+mkdir -p "$COLLECTED_DIR" "$COLLECTED_HOST_METADATA_DIR" "$REPORT_DIR"
 rm -f "$RAW_OUTPUT" "$SUMMARY_OUTPUT"
 
 raw_files=()
@@ -95,6 +101,35 @@ for group in {1..6}; do
         raw_files+=("$local_file")
     done
 done
+
+{
+    printf 'role,hostname,physical_core_count,online_logical_cpu_count,available_logical_cpu_count\n'
+    for role_host in "server:$SERVER_MACHINE" "display:$DISPLAY_MACHINE"; do
+        role="${role_host%%:*}"
+        host="${role_host#*:}"
+        remote_file="$REMOTE_PROJECT_DIR/experiments/$RUN_ID/$host/host-metadata.csv"
+        local_file="$COLLECTED_HOST_METADATA_DIR/$role-$host.csv"
+        echo "Collecting $role CPU metadata from $host" >&2
+        if ! scp -q "$host:$remote_file" "$local_file"; then
+            fail "Could not collect $remote_file (ensure the role launcher used this RUN_ID and host checkout)."
+        fi
+        IFS=, read -r metadata_hostname physical_cores online_logical available_logical < <(tail -n 1 "$local_file")
+        [[ "$metadata_hostname" == "$host" ]] || fail "Host metadata hostname mismatch in $local_file."
+        printf '%s,%s,%s,%s,%s\n' "$role" "$metadata_hostname" "$physical_cores" "$online_logical" "$available_logical"
+    done
+    for group in {1..6}; do
+        host="${CLIENT_HOSTS[$((group - 1))]}"
+        remote_file="$REMOTE_PROJECT_DIR/experiments/$RUN_ID/$host/host-metadata.csv"
+        local_file="$COLLECTED_HOST_METADATA_DIR/client-group-$group-$host.csv"
+        echo "Collecting client CPU metadata from $host" >&2
+        if ! scp -q "$host:$remote_file" "$local_file"; then
+            fail "Could not collect $remote_file (ensure each client host launcher used this RUN_ID and host checkout)."
+        fi
+        IFS=, read -r metadata_hostname physical_cores online_logical available_logical < <(tail -n 1 "$local_file")
+        [[ "$metadata_hostname" == "$host" ]] || fail "Host metadata hostname mismatch in $local_file."
+        printf 'client-group-%s,%s,%s,%s,%s\n' "$group" "$metadata_hostname" "$physical_cores" "$online_logical" "$available_logical"
+    done
+} > "$HOST_ENVIRONMENT_OUTPUT"
 
 {
     printf 'host_group,client_host,client_count,first_bus_id,last_bus_id\n'
@@ -129,4 +164,5 @@ echo "Collected and aggregated $EXPECTED_BUS_COUNT client CSVs (per host: ${GROU
 echo "Raw messages: $RAW_OUTPUT"
 echo "Run summary: $SUMMARY_OUTPUT"
 echo "Host allocation: $ALLOCATION_OUTPUT"
+echo "Host CPU metadata: $HOST_ENVIRONMENT_OUTPUT"
 echo "Report artifacts: $REPORT_DIR"

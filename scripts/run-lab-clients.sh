@@ -10,6 +10,7 @@ if [[ "$HOST_GROUP" == "auto" ]]; then
     FREQUENCY_MS="${4:-200}"
     CRITICAL_PERCENTAGE="${5:-50}"
     RISK_PERCENTAGE="${6:-10}"
+    NORMAL_PERCENTAGE="${7:-0}"
     case "$CLIENT_HOST" in
         elw-b238-07) HOST_GROUP=1 ;;
         elw-b238-06) HOST_GROUP=2 ;;
@@ -26,6 +27,7 @@ else
     FREQUENCY_MS="${5:-200}"
     CRITICAL_PERCENTAGE="${6:-50}"
     RISK_PERCENTAGE="${7:-10}"
+    NORMAL_PERCENTAGE="${8:-0}"
 fi
 CLIENT_CALLBACK_BASE_PORT="${CLIENT_CALLBACK_BASE_PORT:-41000}"
 NUM_BUS="${NUM_BUS:-}"
@@ -37,14 +39,15 @@ fail() {
     exit 2
 }
 
-[[ "$HOST_GROUP" =~ ^[1-6]$ ]] || fail "Usage: $0 auto <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent] OR $0 <host-group-1..6> <client-host-ip> <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent]"
+[[ "$HOST_GROUP" =~ ^[1-6]$ ]] || fail "Usage: $0 auto <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent] [normal-percent] OR $0 <host-group-1..6> <client-host-ip> <server-host-ip> [image-count] [frequency-ms] [critical-percent] [risk-percent] [normal-percent]"
 [[ "$CLIENT_HOST" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Provide this machine's reachable IP/hostname as argument 2."
 [[ "$SERVER_HOST" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Provide the server's reachable IP/hostname as argument 3."
 [[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ ]] || fail "image-count must be positive."
 [[ "$FREQUENCY_MS" =~ ^[0-9]+$ ]] || fail "frequency-ms must be non-negative."
 [[ "$CRITICAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail "Invalid critical percentage."
 [[ "$RISK_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail "Invalid risk percentage."
-(( CRITICAL_PERCENTAGE + RISK_PERCENTAGE <= 100 )) || fail "Critical and risk percentages exceed 100."
+[[ "$NORMAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail "Invalid normal percentage."
+(( CRITICAL_PERCENTAGE + RISK_PERCENTAGE + NORMAL_PERCENTAGE <= 100 )) || fail "Critical, risk, and normal percentages exceed 100."
 [[ "$CLIENT_CALLBACK_BASE_PORT" =~ ^[1-9][0-9]*$ ]] || fail "CLIENT_CALLBACK_BASE_PORT must be a valid TCP port."
 (( CLIENT_CALLBACK_BASE_PORT + 599 <= 65535 )) || fail "Six host callback-port blocks exceed 65535."
 if [[ -n "$NUM_BUS" && -n "$TOTAL_BUS" ]]; then
@@ -88,6 +91,7 @@ Image count per client: $IMAGE_COUNT
 Frequency (ms): $FREQUENCY_MS
 Critical percentage: $CRITICAL_PERCENTAGE
 Risk percentage: $RISK_PERCENTAGE
+Normal percentage: $NORMAL_PERCENTAGE
 Callback base port: $CLIENT_CALLBACK_BASE_PORT
 Logs: $LOG_DIR
 Raw metrics CSVs: $METRICS_DIR
@@ -135,7 +139,8 @@ for ((slot = 1; slot <= NUM_BUS; slot++)); do
             -Dclient.callback.host="$CLIENT_HOST" \
             -Dclient.callback.port="$callback_port" \
             -jar "$client_jar" "$bus_id" "$IMAGE_COUNT" "$FREQUENCY_MS" \
-            "$CRITICAL_PERCENTAGE" "$metrics_csv" "" "$RISK_PERCENTAGE"
+            "$CRITICAL_PERCENTAGE" "$metrics_csv" "" "$RISK_PERCENTAGE" "" \
+            "$NORMAL_PERCENTAGE"
     ) > "$LOG_DIR/${bus_id}.log" 2>&1 &
     pids+=("$!")
 done

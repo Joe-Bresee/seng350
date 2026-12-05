@@ -8,6 +8,7 @@ IMAGE_COUNT="${IMAGE_COUNT:-600}"
 FREQUENCY_MS="${FREQUENCY_MS:-200}"
 CRITICAL_PERCENTAGE="${CRITICAL_PERCENTAGE:-0}"
 RISK_PERCENTAGE="${RISK_PERCENTAGE:-0}"
+NORMAL_PERCENTAGE="${NORMAL_PERCENTAGE:-0}"
 BUS_COUNT="${BUS_COUNT:-3}"
 RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
 HOST_NAME="$(hostname -s | tr -cd 'A-Za-z0-9._-')"
@@ -19,10 +20,11 @@ if ! [[ "$IMAGE_COUNT" =~ ^[1-9][0-9]*$ && "$FREQUENCY_MS" =~ ^[0-9]+$ \
         && "$BUS_COUNT" =~ ^[1-9][0-9]*$ \
         && "$CRITICAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ \
         && "$RISK_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ \
+        && "$NORMAL_PERCENTAGE" =~ ^([0-9]|[1-9][0-9]|100)$ \
         && "$STARTUP_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] \
-        || (( CRITICAL_PERCENTAGE + RISK_PERCENTAGE > 100 )); then
+        || (( CRITICAL_PERCENTAGE + RISK_PERCENTAGE + NORMAL_PERCENTAGE > 100 )); then
     echo "IMAGE_COUNT/BUS_COUNT/STARTUP_TIMEOUT_SECONDS must be positive." >&2
-    echo "FREQUENCY_MS must be non-negative; critical and risk percentages must total at most 100." >&2
+    echo "FREQUENCY_MS must be non-negative; critical, risk, and normal percentages must total at most 100." >&2
     exit 2
 fi
 
@@ -112,6 +114,7 @@ for index in $(seq 1 "$BUS_COUNT"); do
     java -Djava.awt.headless=true -jar client/build/libs/client.jar \
         "$bus_id" "$IMAGE_COUNT" "$FREQUENCY_MS" "$CRITICAL_PERCENTAGE" \
         "" "$start_signal" "$RISK_PERCENTAGE" "$completion_signal" \
+        "$NORMAL_PERCENTAGE" \
         > "$LOG_DIR/client-${bus_id}.log" 2>&1 &
     client_pids+=("$!")
 done

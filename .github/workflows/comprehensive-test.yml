@@ -20,6 +20,7 @@ jobs:
       FREQUENCY_MS: "50"
       CRITICAL_PERCENTAGE: "50"
       RISK_PERCENTAGE: "10"
+      NORMAL_PERCENTAGE: "10"
       STARTUP_TIMEOUT_SECONDS: "60"
       LOG_DIR: experiments/ci-run
       STORAGE_ROOT: storage/ci-run
@@ -54,7 +55,8 @@ jobs:
             log="$LOG_DIR/client-script-${index}.log"
             grep -Fq "Client summary: bus=script-${index} messages=${IMAGE_COUNT} archived=${IMAGE_COUNT} archiveSuccessRate=1.0000" "$log"
             grep -Fq "notificationDeliveryRate=1.0000 notificationMessageSuccessRate=1.0000" "$log"
-            grep -Fq "generalInterestExpected=24 generalInterestDelivered=24" "$log"
+            grep -Fq "generalInterestExpected=18 generalInterestDelivered=18" "$log"
+            grep -Fq "normalMessages=2" "$log"
             grep -Fq "Notification received: ACTION for script-${index}" "$log"
             grep -Fq "Notification received: RISK for script-${index}" "$log"
             grep -Fq "Notification received: GENERALINTEREST from script-" "$log"
@@ -66,12 +68,19 @@ jobs:
             echo "Expected $expected_images archived images, found $actual_images" >&2
             exit 1
           fi
+          normal_images=$(find "$STORAGE_ROOT" -type f -name 'NORMAL-*.jpg' | wc -l | tr -d ' ')
+          expected_normal_images=$((BUS_COUNT * IMAGE_COUNT * NORMAL_PERCENTAGE / 100))
+          if [[ "$normal_images" -ne "$expected_normal_images" ]]; then
+            echo "Expected $expected_normal_images archived NORMAL images, found $normal_images" >&2
+            exit 1
+          fi
           for station in occ-ci-1 occ-ci-2; do
             display_log="$LOG_DIR/display-${station}.log"
             grep -Fq "OCC display ready: station=${station}" "$display_log"
             alert_count=$(grep -Fc "OCC operator alert:" "$display_log")
-            if [[ "$alert_count" -ne "$((BUS_COUNT * IMAGE_COUNT))" ]]; then
-              echo "Expected $((BUS_COUNT * IMAGE_COUNT)) alerts at ${station}, found ${alert_count}" >&2
+            expected_alerts=$((BUS_COUNT * IMAGE_COUNT - expected_normal_images))
+            if [[ "$alert_count" -ne "$expected_alerts" ]]; then
+              echo "Expected $expected_alerts alerts at ${station}, found ${alert_count}" >&2
               exit 1
             fi
           done

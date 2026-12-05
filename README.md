@@ -1,5 +1,68 @@
 # SENG 350 Distributed Observer with Ice
 
+## Project structure and generated data
+
+This is a Gradle multi-project Java application. The root build includes four
+independently runnable modules: `broker`, `server`, `client`, and `display`.
+Each module keeps Java source in `src/main/java/` and resources in
+`src/main/resources/`. The root `Callback.ice` file is the source contract for
+the Ice interfaces and data types shared by the modules.
+
+```text
+.
+├── broker/                 Broker registry service
+├── client/                 Bus simulator, screenshot capture, client callbacks
+├── display/                OCC alert display
+├── server/                 Image ingestion, storage, and alert processing
+├── Callback.ice            Ice Slice contract (source of generated bindings)
+├── Demo/                   Generated/checked-in Ice Java bindings
+├── scripts/                Build, launch, benchmark, collection, and report scripts
+├── experiments/<RUN_ID>/   Per-run logs, metrics, configuration, and aggregates
+├── storage/                Archived images (including lab-run image archives)
+├── results/                Checked-in benchmark plots, workbook, and report
+├── build.gradle            Shared Gradle and Ice Slice build configuration
+├── settings.gradle         Gradle module list
+└── gradlew                 Gradle wrapper
+```
+
+Gradle generates module-specific Ice Java sources beneath each module's
+`build/generated-src/slice2java/` directory, then writes compiled classes and
+JARs under that module's `build/` directory (for example,
+`server/build/libs/server.jar`). These are build outputs, not the source of
+truth; edit `Callback.ice` or the module Java sources instead of generated
+bindings. The root and module `build/` directories are also where temporary
+compiler and build metadata is kept.
+
+### Screenshots and image storage
+
+The client creates each frame in memory: with a graphical desktop it captures
+and resizes the screen, and in headless mode it renders a synthetic bus frame.
+It encodes the frame as JPEG bytes and sends it with the bus ID, event tag, and
+timestamp. The client does not keep a separate screenshot directory. The server
+archives accepted images beneath `./storage/<busId>/` by default, using the
+event tag and message timestamp in the filename; duplicate timestamps receive
+a numeric suffix. The `storage.root` Java property can change the archive
+root. Lab scripts set it to
+`storage/lab/<RUN_ID>/<hostname>/server/`, resulting in a separate bus-ID
+directory per run and server host. `storage/` is ignored by Git because it
+contains runtime image data.
+
+### Logs, benchmark data, and results
+
+- `experiments/<RUN_ID>/<hostname>/` holds host-specific run output. Server,
+  broker, display, and client processes write their logs there; client samples
+  are under `clients-group-<group>/raw-metrics/` as per-client CSV files.
+- `experiments/<RUN_ID>/test-configurations.txt` records the effective role
+  settings. Host CPU metadata is written as `host-metadata.csv`. The benchmark
+  collector downloads client CSVs and writes combined data and aggregate
+  reports under `experiments/<RUN_ID>/aggregate/`. Distributed hosts keep
+  separate local copies unless their project directories share storage.
+- `results/` contains the maintained benchmark plots, spreadsheet, and written
+  results summary. Use the scripts in `scripts/` to run/collect experiments;
+  generated run data belongs under `experiments/`, not in the source folders.
+- `data/` is reserved for local input or scratch datasets and is ignored by
+  Git. Preserve raw benchmark evidence when preparing a submission.
+
 This project uses ZeroC Ice Slice contracts for image submissions, observer
 notifications, MVC subject operations, and a broker service registry.
 
@@ -102,12 +165,16 @@ right group (machine 7 is group 1 through machine 2 as group 6). By default,
 each host starts four clients (24 total):
 
 ```bash
-RUN_ID=TEST_RUN TOTAL_BUS=10 bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10
+RUN_ID=TEST_RUN TOTAL_BUS=10 bash scripts/run-lab-clients.sh auto elw-b238-09 100 200 50 10 10
 ```
 
 The options are server hostname, image count, frequency in milliseconds,
-critical-event percentage, and risk-event percentage. All six hosts use those
-same workload settings. Set `NUM_BUS` to choose a per-host client count (1-100),
+critical-event percentage, risk-event percentage, and (optionally) normal-event
+percentage. The example runs 10 buses with 100 images each and a 50% critical,
+10% risk, 10% normal, and 30% general-interest mix. Omit the final percentage
+or set it to `0` to disable normal events; for an all-normal run, use `0 0 100`
+for the critical, risk, and normal percentages. Their sum must not exceed 100%.
+All six hosts use the same workload settings. Set `NUM_BUS` to choose a per-host client count (1-100),
 or set `TOTAL_BUS` on all six hosts to distribute an exact fleet size as evenly
 as possible. For exact 10-, 50-, and 100-bus runs, use `TOTAL_BUS=10`,
 `TOTAL_BUS=50`, or `TOTAL_BUS=100`; the per-host allocations are 2/2/2/2/1/1,
@@ -145,7 +212,8 @@ on the remote hosts; set `IMAGE_COUNT` if the clients sent a different number
 of images. Alternatively, pass six client hostnames after the duration. The
 collector downloads the expected per-client metric CSVs, validates the CSV
 columns and sample counts, and writes combined raw data, aggregate metrics,
-host allocation, and report artifacts under
+host allocation, per-machine CPU metadata (server, display, and all six client
+hosts), and report artifacts under
 `experiments/<RUN_ID>/aggregate/`. Preserve the original per-host logs and CSVs
 as benchmark evidence as well.
 
