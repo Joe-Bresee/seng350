@@ -1,0 +1,24 @@
+Client ready: bus=lab-bus-g2-2
+sent=1 tag=NORMAL latencyMs=15.457 archived=true notifications=0/0
+sent=2 tag=NORMAL latencyMs=12.301 archived=true notifications=0/0
+sent=3 tag=NORMAL latencyMs=12.369 archived=true notifications=0/0
+sent=4 tag=NORMAL latencyMs=12.129 archived=true notifications=0/0
+sent=5 tag=NORMAL latencyMs=10.670 archived=true notifications=0/0
+sent=6 tag=NORMAL latencyMs=11.642 archived=true notifications=0/0
+sent=7 tag=NORMAL latencyMs=11.313 archived=true notifications=0/0
+sent=8 tag=NORMAL latencyMs=12.362 archived=true notifications=0/0
+sent=9 tag=NORMAL latencyMs=11.206 archived=true notifications=0/0
+sent=10 tag=NORMAL latencyMs=11.892 archived=true notifications=0/0
+sent=11 tag=NORMAL latencyMs=11.370 archived=true notifications=0/0
+sent=12 tag=NORMAL latencyMs=9.630 archived=true notifications=0/0
+sent=13 tag=NORMAL latencyMs=8.770 archived=true notifications=0/0
+sent=14 tag=NORMAL latencyMs=9.119 archived=true notifications=0/0
+sent=15 tag=NORMAL latencyMs=9.395 archived=true notifications=0/0
+sent=16 tag=NORMAL latencyMs=9.269 archived=true notifications=0/0
+sent=17 tag=NORMAL latencyMs=8.387 archived=true notifications=0/0
+sent=18 tag=NORMAL latencyMs=11.802 archived=true notifications=0/0
+sent=19 tag=NORMAL latencyMs=8.954 archived=true notifications=0/0
+sent=20 tag=NORMAL latencyMs=8.806 archived=true notifications=0/0
+Client workload finished: bus=lab-bus-g2-2
+Client summary: bus=lab-bus-g2-2 messages=20 archived=20 archiveSuccessRate=1.0000 notificationExpected=0 notificationQueued=0 targetedNotificationDelivered=0 targetedNotificationDeliveryRate=1.0000 generalInterestExpected=0 generalInterestQueued=0 generalInterestNotificationsReceived=0 criticalActionsReceived=0 riskNotificationsReceived=0 criticalAlerts=0 riskAlerts=0 normalMessages=20 meanAcknowledgementLatencyMs=10.842 latencyStdDevMs=1.733 throughput=3.70 msg/sec
+Client complete: bus=lab-bus-g2-2

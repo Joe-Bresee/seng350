@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RUN_ID="${1:?Usage: $0 <run-id> <fleet-duration-seconds> [client-host-1 ... client-host-6]}"
+DURATION_SECONDS="${2:?Usage: $0 <run-id> <fleet-duration-seconds> [client-host-1 ... client-host-6]}"
+shift 2
+
+source "$ROOT_DIR/scripts/lab-run-common.sh"
+
+CLIENT_HOSTS=(elw-b238-07 elw-b238-06 elw-b238-05 elw-b238-04 elw-b238-03 elw-b238-02)
+SERVER_MACHINE="${SERVER_MACHINE:-elw-b238-09}"
+DISPLAY_MACHINE="${DISPLAY_MACHINE:-elw-b238-08}"
+if (( $# > 0 )); then
+    CLIENT_HOSTS=("$@")
+fi
+
+TOTAL_BUS="${TOTAL_BUS:?Set TOTAL_BUS to the fleet size used for the run.}"
+GROUP_BUS_COUNTS=()
+for group in {1..6}; do
+    GROUP_BUS_COUNTS+=("$(lab_group_bus_count "$TOTAL_BUS" "$group")")
+done
+EXPECTED_BUS_COUNT="$TOTAL_BUS"
+
+IMAGE_COUNT="${IMAGE_COUNT:-100}"
+OUTPUT_DIR="${OUTPUT_DIR:-$ROOT_DIR/experiments/$RUN_ID/aggregate}"
+if [[ "$OUTPUT_DIR" != /* ]]; then
+    OUTPUT_DIR="$ROOT_DIR/$OUTPUT_DIR"
+fi
+
+COLLECTED_DIR="$OUTPUT_DIR/collected-raw"
+RAW_OUTPUT="$OUTPUT_DIR/raw-messages.csv"
+SUMMARY_OUTPUT="$OUTPUT_DIR/run-summary.csv"
+ALLOCATION_OUTPUT="$OUTPUT_DIR/host-allocation.csv"
+HOST_ENVIRONMENT_OUTPUT="$OUTPUT_DIR/host-environment.csv"
+COLLECTED_HOST_METADATA_DIR="$OUTPUT_DIR/collected-host-metadata"
+REPORT_DIR="$OUTPUT_DIR/report"
+mkdir -p "$COLLECTED_DIR" "$COLLECTED_HOST_METADATA_DIR" "$REPORT_DIR"
+rm -f "$RAW_OUTPUT" "$SUMMARY_OUTPUT"
+
+raw_files=()
+notification_summary_args=()
+for group in {1..6}; do
+    host="${CLIENT_HOSTS[$((group - 1))]}"
+    group_bus_count="${GROUP_BUS_COUNTS[$((group - 1))]}"
+    for ((slot = 1; slot <= group_bus_count; slot++)); do
+        bus_id="lab-bus-g${group}-${slot}"
+        source_file="$ROOT_DIR/experiments/$RUN_ID/$host/clients-group-$group/raw-metrics/$bus_id.csv"
+        local_file="$COLLECTED_DIR/$bus_id.csv"
+        echo "Collecting $bus_id from $host"
+        cp "$source_file" "$local_file"
+        raw_files+=("$local_file")
+
+        source_summary="$ROOT_DIR/experiments/$RUN_ID/$host/clients-group-$group/raw-metrics/$bus_id-notifications.csv"
+        local_summary="$COLLECTED_DIR/$bus_id-notifications.csv"
+        echo "Collecting callback receipt counts for $bus_id from $host"
+        cp "$source_summary" "$local_summary"
+        notification_summary_args+=(--notification-summary "$local_summary")
+    done
+done
+
+{
+    printf 'role,hostname,physical_core_count,online_logical_cpu_count,available_logical_cpu_count\n'
+    for role_host in "server:$SERVER_MACHINE" "display:$DISPLAY_MACHINE"; do
+        role="${role_host%%:*}"
+        host="${role_host#*:}"
+        source_file="$ROOT_DIR/experiments/$RUN_ID/$host/host-metadata.csv"
+        local_file="$COLLECTED_HOST_METADATA_DIR/$role-$host.csv"
+        echo "Collecting $role CPU metadata from $host" >&2
+        cp "$source_file" "$local_file"
+        IFS=, read -r metadata_hostname physical_cores online_logical available_logical < <(tail -n 1 "$local_file")
+        printf '%s,%s,%s,%s,%s\n' "$role" "$metadata_hostname" "$physical_cores" "$online_logical" "$available_logical"
+    done
+    for group in {1..6}; do
+        host="${CLIENT_HOSTS[$((group - 1))]}"
+        source_file="$ROOT_DIR/experiments/$RUN_ID/$host/host-metadata.csv"
+        local_file="$COLLECTED_HOST_METADATA_DIR/client-group-$group-$host.csv"
+        echo "Collecting client CPU metadata from $host" >&2
+        cp "$source_file" "$local_file"
+        IFS=, read -r metadata_hostname physical_cores online_logical available_logical < <(tail -n 1 "$local_file")
+        printf 'client-group-%s,%s,%s,%s,%s\n' "$group" "$metadata_hostname" "$physical_cores" "$online_logical" "$available_logical"
+    done
+} > "$HOST_ENVIRONMENT_OUTPUT"
+
+{
+    printf 'host_group,client_host,client_count,first_bus_id,last_bus_id\n'
+    for group in {1..6}; do
+        group_bus_count="${GROUP_BUS_COUNTS[$((group - 1))]}"
+        if (( group_bus_count == 0 )); then
+            printf '%s,%s,0,,\n' "$group" "${CLIENT_HOSTS[$((group - 1))]}"
+        else
+            printf '%s,%s,%s,lab-bus-g%s-1,lab-bus-g%s-%s\n' \
+                "$group" "${CLIENT_HOSTS[$((group - 1))]}" "$group_bus_count" \
+                "$group" "$group" "$group_bus_count"
+        fi
+    done
+} > "$ALLOCATION_OUTPUT"
+
+python3 "$ROOT_DIR/scripts/aggregate-benchmark.py" \
+    --bus-count "$EXPECTED_BUS_COUNT" \
+    --run "$RUN_ID" \
+    --image-count "$IMAGE_COUNT" \
+    --duration-seconds "$DURATION_SECONDS" \
+    --raw-output "$RAW_OUTPUT" \
+    --summary-output "$SUMMARY_OUTPUT" \
+    "${notification_summary_args[@]}" \
+    "${raw_files[@]}"
+
+python3 "$ROOT_DIR/scripts/generate-lab-benchmark-report.py" \
+    --raw "$RAW_OUTPUT" \
+    --summary "$SUMMARY_OUTPUT" \
+    --allocation "$ALLOCATION_OUTPUT" \
+    --out-dir "$REPORT_DIR"
+
+echo "Collected and aggregated $EXPECTED_BUS_COUNT client CSVs (per host: ${GROUP_BUS_COUNTS[*]})."
+echo "Raw messages: $RAW_OUTPUT"
+echo "Run summary: $SUMMARY_OUTPUT"
+echo "Host allocation: $ALLOCATION_OUTPUT"
+echo "Host CPU metadata: $HOST_ENVIRONMENT_OUTPUT"
+echo "Report artifacts: $REPORT_DIR"

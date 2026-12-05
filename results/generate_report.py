@@ -29,7 +29,7 @@ def read_results() -> list[dict[str, float | int]]:
         "thread_pool_size",
         "run",
         "client",
-        "average_send_latency_ms",
+        "mean_ack_latency_ms",
         "throughput_msg_per_sec",
     }
     if not rows or not required.issubset(rows[0]):
@@ -39,7 +39,7 @@ def read_results() -> list[dict[str, float | int]]:
             "thread_pool_size": int(row["thread_pool_size"]),
             "run": int(row["run"]),
             "client": int(row["client"]),
-            "average_send_latency_ms": float(row["average_send_latency_ms"]),
+            "mean_ack_latency_ms": float(row["mean_ack_latency_ms"]),
             "throughput_msg_per_sec": float(row["throughput_msg_per_sec"]),
         }
         for row in rows
@@ -54,7 +54,7 @@ def summaries(rows: list[dict[str, float | int]]) -> list[dict[str, float | int]
         {
             "thread_pool_size": size,
             "mean_latency": statistics.mean(
-                float(row["average_send_latency_ms"]) for row in grouped[size]
+                float(row["mean_ack_latency_ms"]) for row in grouped[size]
             ),
             "mean_throughput": statistics.mean(
                 float(row["throughput_msg_per_sec"]) for row in grouped[size]
@@ -74,8 +74,8 @@ def make_plots(summary: list[dict[str, float | int]]) -> None:
         (
             LATENCY_PLOT,
             latency,
-            "Mean send latency (ms)",
-            "Mean send latency by server thread pool",
+            "Mean acknowledgement latency (ms)",
+            "Mean acknowledgement latency by server thread pool",
             "#3366cc",
         ),
         (
@@ -122,7 +122,7 @@ def make_spreadsheet(rows: list[dict[str, float | int]], summary: list[dict[str,
         "thread_pool_size",
         "run",
         "client",
-        "average_send_latency_ms",
+        "mean_ack_latency_ms",
         "throughput_msg_per_sec",
     ]
     raw_values: list[list[object]] = [raw_headers]

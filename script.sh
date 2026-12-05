@@ -7,35 +7,35 @@ cd "$ROOT_DIR"
 IMAGE_COUNT="${IMAGE_COUNT:-600}"
 FREQUENCY_MS="${FREQUENCY_MS:-200}"
 CRITICAL_PERCENTAGE="${CRITICAL_PERCENTAGE:-0}"
+RISK_PERCENTAGE="${RISK_PERCENTAGE:-0}"
+NORMAL_PERCENTAGE="${NORMAL_PERCENTAGE:-0}"
 BUS_COUNT="${BUS_COUNT:-3}"
-RUN_ID="$(date +%Y%m%d-%H%M%S)"
-LOG_DIR="${LOG_DIR:-experiments/script-run-${RUN_ID}}"
-STORAGE_ROOT="${STORAGE_ROOT:-storage/script-run-${RUN_ID}}"
+RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
+HOST_NAME="$(hostname -s)"
+LOG_DIR="${LOG_DIR:-experiments/script-run/${HOST_NAME}/${RUN_ID}}"
+STORAGE_ROOT="${STORAGE_ROOT:-storage/script-run/${HOST_NAME}/${RUN_ID}}"
 STARTUP_TIMEOUT_SECONDS="${STARTUP_TIMEOUT_SECONDS:-30}"
-
-if (( IMAGE_COUNT < 1 || FREQUENCY_MS < 0 || BUS_COUNT < 1
-        || CRITICAL_PERCENTAGE < 0 || CRITICAL_PERCENTAGE > 100
-        || STARTUP_TIMEOUT_SECONDS < 1 )); then
-    echo "IMAGE_COUNT/BUS_COUNT/STARTUP_TIMEOUT_SECONDS must be positive." >&2
-    echo "FREQUENCY_MS must be non-negative and CRITICAL_PERCENTAGE must be 0-100." >&2
-    exit 2
-fi
+CLIENT_COMPLETION_TIMEOUT_SECONDS="${CLIENT_COMPLETION_TIMEOUT_SECONDS:-$((IMAGE_COUNT * FREQUENCY_MS / 1000 + STARTUP_TIMEOUT_SECONDS + 30))}"
 
 mkdir -p "$LOG_DIR" "$STORAGE_ROOT"
+start_signal="$LOG_DIR/start.signal"
+completion_signal="$LOG_DIR/completion.signal"
+rm -f "$start_signal" "$completion_signal"
 ./gradlew build
 
 broker_pid=""
 server_pid=""
 client_pids=()
+display_pids=()
 
 cleanup() {
     local pid
-    for pid in "${client_pids[@]}" "$server_pid" "$broker_pid"; do
+    for pid in "${client_pids[@]}" "${display_pids[@]}" "$server_pid" "$broker_pid"; do
         if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
             kill "$pid" 2>/dev/null || true
         fi
     done
-    for pid in "${client_pids[@]}" "$server_pid" "$broker_pid"; do
+    for pid in "${client_pids[@]}" "${display_pids[@]}" "$server_pid" "$broker_pid"; do
         if [[ -n "$pid" ]]; then
             wait "$pid" 2>/dev/null || true
         fi
@@ -50,8 +50,9 @@ wait_for_log() {
     local log_file="$2"
     local expected="$3"
     local description="$4"
+    local timeout="${5:-$STARTUP_TIMEOUT_SECONDS}"
     local elapsed=0
-    while (( elapsed < STARTUP_TIMEOUT_SECONDS )); do
+    while (( elapsed < timeout )); do
         if grep -Fq "$expected" "$log_file"; then
             return 0
         fi
@@ -76,14 +77,41 @@ server_pid=$!
 wait_for_log "$server_pid" "$LOG_DIR/server.log" \
     "Control center registered with broker" "central server"
 
+for display_id in occ-ci-1 occ-ci-2; do
+    java -Djava.awt.headless=true -jar display/build/libs/display.jar "$display_id" \
+        > "$LOG_DIR/display-${display_id}.log" 2>&1 &
+    display_pids+=("$!")
+done
+for index in 1 2; do
+    display_id="occ-ci-${index}"
+    wait_for_log "${display_pids[$((index - 1))]}" "$LOG_DIR/display-${display_id}.log" \
+        "OCC display ready: station=${display_id}" "OCC display ${display_id}"
+done
+
 echo "Running $BUS_COUNT clients; logs: $LOG_DIR"
 for index in $(seq 1 "$BUS_COUNT"); do
     bus_id="script-${index}"
     java -Djava.awt.headless=true -jar client/build/libs/client.jar \
         "$bus_id" "$IMAGE_COUNT" "$FREQUENCY_MS" "$CRITICAL_PERCENTAGE" \
+        "" "$start_signal" "$RISK_PERCENTAGE" "$completion_signal" \
+        "$NORMAL_PERCENTAGE" \
         > "$LOG_DIR/client-${bus_id}.log" 2>&1 &
     client_pids+=("$!")
 done
+
+for index in $(seq 1 "$BUS_COUNT"); do
+    wait_for_log "${client_pids[$((index - 1))]}" \
+        "$LOG_DIR/client-script-${index}.log" "Client ready: bus=script-${index}" \
+        "client script-${index}"
+done
+touch "$start_signal"
+
+for index in $(seq 1 "$BUS_COUNT"); do
+    wait_for_log "${client_pids[$((index - 1))]}" \
+        "$LOG_DIR/client-script-${index}.log" "Client workload finished: bus=script-${index}" \
+        "client script-${index}" "$CLIENT_COMPLETION_TIMEOUT_SECONDS"
+done
+touch "$completion_signal"
 
 client_status=0
 for pid in "${client_pids[@]}"; do

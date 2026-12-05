@@ -1,0 +1,44 @@
+Client ready: bus=lab-bus-g2-1
+Notification received: RISK for lab-bus-g2-1
+sent=1 tag=RISK latencyMs=18.709 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=2 tag=RISK latencyMs=22.044 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=3 tag=RISK latencyMs=13.588 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=4 tag=RISK latencyMs=23.140 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=5 tag=RISK latencyMs=23.137 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=6 tag=RISK latencyMs=23.290 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=7 tag=RISK latencyMs=20.859 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=8 tag=RISK latencyMs=17.484 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=9 tag=RISK latencyMs=19.009 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=10 tag=RISK latencyMs=14.043 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=11 tag=RISK latencyMs=18.982 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=12 tag=RISK latencyMs=16.209 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=13 tag=RISK latencyMs=13.989 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=14 tag=RISK latencyMs=18.025 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=15 tag=RISK latencyMs=13.885 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=16 tag=RISK latencyMs=15.336 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=17 tag=RISK latencyMs=13.156 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=18 tag=RISK latencyMs=23.688 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=19 tag=RISK latencyMs=17.858 archived=true notifications=1/1
+Notification received: RISK for lab-bus-g2-1
+sent=20 tag=RISK latencyMs=12.415 archived=true notifications=1/1
+Client workload finished: bus=lab-bus-g2-1
+Client summary: bus=lab-bus-g2-1 messages=20 archived=20 archiveSuccessRate=1.0000 notificationExpected=20 notificationQueued=0 targetedNotificationDelivered=20 targetedNotificationDeliveryRate=1.0000 generalInterestExpected=0 generalInterestQueued=0 generalInterestNotificationsReceived=0 criticalActionsReceived=0 riskNotificationsReceived=20 criticalAlerts=0 riskAlerts=20 normalMessages=0 meanAcknowledgementLatencyMs=17.942 latencyStdDevMs=3.698 throughput=3.62 msg/sec
+Client complete: bus=lab-bus-g2-1

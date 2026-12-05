@@ -1,15 +1,36 @@
 <state>
-  <timestamp value='1794633340369' />
+  <timestamp value='1796436992228' />
   <sourceSet name='default'>
-    <source name='/home/seng360/Desktop/seng350/Callback.ice'>
-      <file name='/home/seng360/Desktop/seng350/server/build/generated-src/Demo/BusNotificationObserver.java' />
-      <file name='/home/seng360/Desktop/seng350/server/build/generated-src/Demo/NotificationSubject.java' />
-      <file name='/home/seng360/Desktop/seng350/server/build/generated-src/Demo/BusNotificationObserverPrx.java' />
-      <file name='/home/seng360/Desktop/seng350/server/build/generated-src/Demo/_BusNotificationObserverPrxI.java' />
-      <file name='/home/seng360/Desktop/seng350/server/build/generated-src/Demo/NotificationSubjectPrx.java' />
-      <file name='/home/seng360/Desktop/seng350/server/build/generated-src/Demo/_NotificationSubjectPrxI.java' />
+    <source name='/home/josephkbresee/SENG350/final_project/seng350/Callback.ice'>
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/ImageMessage.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/Alert.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/NotificationReceipt.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/IngestReceipt.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/BusNotificationObserver.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/ClientRegistration.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/NotificationSubject.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/AlertModel.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/AlertView.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/DisplayRegistration.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/AlertController.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/BrokerRegistry.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/AlertSeqHelper.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/ClientRegistrationSeqHelper.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/DisplayRegistrationSeqHelper.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/BusNotificationObserverPrx.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/_BusNotificationObserverPrxI.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/NotificationSubjectPrx.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/_NotificationSubjectPrxI.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/AlertModelPrx.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/_AlertModelPrxI.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/AlertViewPrx.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/_AlertViewPrxI.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/AlertControllerPrx.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/_AlertControllerPrxI.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/BrokerRegistryPrx.java' />
+      <file name='/home/josephkbresee/SENG350/final_project/seng350/server/build/generated-src/Demo/_BrokerRegistryPrxI.java' />
     </source>
-    <arg value='/home/seng360/.local/ice/bin/slice2java' />
-    <arg value='-I/home/seng360/.local/ice/share/ice/slice' />
+    <arg value='/opt/Ice-3.7.9/bin/slice2java' />
+    <arg value='-I/opt/Ice-3.7.9/slice' />
   </sourceSet>
 </state>

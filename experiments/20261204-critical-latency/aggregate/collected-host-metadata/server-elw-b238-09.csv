@@ -1,0 +1,2 @@
+hostname,physical_core_count,online_logical_cpu_count,available_logical_cpu_count
+elw-b238-09,4,8,8

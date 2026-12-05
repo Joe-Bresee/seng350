@@ -20,7 +20,8 @@ public class ImageStorage {
                 || ".".equals(message.busId) || "..".equals(message.busId)) {
             throw new IllegalArgumentException("Invalid bus id: " + message.busId);
         }
-        if (message.tag == null || !message.tag.matches("(?i)CRITICAL|GENERALINTEREST|NORMAL")) {
+        if (message.tag == null
+                || !message.tag.matches("(?i)CRITICAL|RISK|GENERALINTEREST|NORMAL")) {
             throw new IllegalArgumentException("Invalid event tag: " + message.tag);
         }
         Path normalizedRoot = rootDirectory.toAbsolutePath().normalize();

@@ -1,0 +1,44 @@
+Client ready: bus=lab-bus-g1-2
+Notification received: ACTION for lab-bus-g1-2
+sent=1 tag=CRITICAL latencyMs=25.683 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=2 tag=CRITICAL latencyMs=29.819 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=3 tag=CRITICAL latencyMs=38.000 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=4 tag=CRITICAL latencyMs=20.893 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=5 tag=CRITICAL latencyMs=9.059 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=6 tag=CRITICAL latencyMs=7.921 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=7 tag=CRITICAL latencyMs=9.880 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=8 tag=CRITICAL latencyMs=19.382 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=9 tag=CRITICAL latencyMs=8.181 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=10 tag=CRITICAL latencyMs=8.669 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=11 tag=CRITICAL latencyMs=16.022 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=12 tag=CRITICAL latencyMs=7.629 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=13 tag=CRITICAL latencyMs=9.162 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=14 tag=CRITICAL latencyMs=12.610 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=15 tag=CRITICAL latencyMs=8.763 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=16 tag=CRITICAL latencyMs=12.701 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=17 tag=CRITICAL latencyMs=8.508 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=18 tag=CRITICAL latencyMs=13.439 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=19 tag=CRITICAL latencyMs=14.435 archived=true notifications=1/1
+Notification received: ACTION for lab-bus-g1-2
+sent=20 tag=CRITICAL latencyMs=15.122 archived=true notifications=1/1
+Client workload finished: bus=lab-bus-g1-2
+Client summary: bus=lab-bus-g1-2 messages=20 archived=20 archiveSuccessRate=1.0000 notificationExpected=20 notificationQueued=0 targetedNotificationDelivered=20 targetedNotificationDeliveryRate=1.0000 generalInterestExpected=0 generalInterestQueued=0 generalInterestNotificationsReceived=0 criticalActionsReceived=20 riskNotificationsReceived=0 criticalAlerts=20 riskAlerts=0 normalMessages=0 meanAcknowledgementLatencyMs=14.794 latencyStdDevMs=8.057 throughput=4.01 msg/sec
+Client complete: bus=lab-bus-g1-2

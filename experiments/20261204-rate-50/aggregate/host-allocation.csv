@@ -1,0 +1,7 @@
+host_group,client_host,client_count,first_bus_id,last_bus_id
+1,elw-b238-07,17,lab-bus-g1-1,lab-bus-g1-17
+2,elw-b238-06,17,lab-bus-g2-1,lab-bus-g2-17
+3,elw-b238-05,17,lab-bus-g3-1,lab-bus-g3-17
+4,elw-b238-04,17,lab-bus-g4-1,lab-bus-g4-17
+5,elw-b238-03,16,lab-bus-g5-1,lab-bus-g5-16
+6,elw-b238-02,16,lab-bus-g6-1,lab-bus-g6-16

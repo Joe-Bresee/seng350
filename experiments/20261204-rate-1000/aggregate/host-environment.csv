@@ -1,0 +1,9 @@
+role,hostname,physical_core_count,online_logical_cpu_count,available_logical_cpu_count
+server,elw-b238-09,4,8,8
+display,elw-b238-08,4,8,8
+client-group-1,elw-b238-07,4,8,8
+client-group-2,elw-b238-06,4,8,8
+client-group-3,elw-b238-05,4,8,8
+client-group-4,elw-b238-04,4,8,8
+client-group-5,elw-b238-03,4,8,8
+client-group-6,elw-b238-02,4,8,8

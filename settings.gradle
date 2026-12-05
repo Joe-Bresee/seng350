@@ -14,3 +14,5 @@ include ':client'
 project(':client').projectDir = new File("client")
 include ':broker'
 project(':broker').projectDir = new File("broker")
+include ':display'
+project(':display').projectDir = new File("display")
