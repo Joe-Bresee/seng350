@@ -1,0 +1,164 @@
+============================================================
+Role: server
+Run ID: 20261204-normal
+Hostname: elw-b238-09
+Server address: elw-b238-09
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-09/server
+Image storage: /home/josephkbresee/SENG350/final_project/seng350/storage/lab/20261204-normal/elw-b238-09/server
+Broker config: Registry.Endpoints=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-09
+Server config: Service.Endpoints=tcp -h elw-b238-09 -p 8000; BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-09; Ice.ThreadPool.Server.Size=4; Ice.MessageSizeMax=10000
+
+============================================================
+Role: display
+Run ID: 20261204-normal
+Hostname: elw-b238-08
+Display ID: occ-2
+Display address: elw-b238-08
+Server address: elw-b238-09
+Callback port: 42001
+Logs/configuration directory: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-08/display-occ-2
+Display log: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-08/display-occ-2/display.log
+Display config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-08; Ice.MessageSizeMax=10000
+
+============================================================
+Role: display
+Run ID: 20261204-normal
+Hostname: elw-b238-08
+Display ID: occ-1
+Display address: elw-b238-08
+Server address: elw-b238-09
+Callback port: 42000
+Logs/configuration directory: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-08/display-occ-1
+Display log: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-08/display-occ-1/display.log
+Display config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-08; Ice.MessageSizeMax=10000
+
+============================================================
+Role: clients
+Run ID: 20261204-normal
+Hostname: elw-b238-07
+Host group: 1
+Client address: elw-b238-07
+Server address: elw-b238-09
+Clients on this host: 2
+Fleet client target: 10
+Image count per client: 20
+Frequency (ms): 200
+Critical percentage: 0
+Risk percentage: 0
+Normal percentage: 100
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-07/clients-group-1
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-07/clients-group-1/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-07; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g1-1: callback port 41000
+  lab-bus-g1-2: callback port 41001
+
+============================================================
+Role: clients
+Run ID: 20261204-normal
+Hostname: elw-b238-05
+Host group: 3
+Client address: elw-b238-05
+Server address: elw-b238-09
+Clients on this host: 2
+Fleet client target: 10
+Image count per client: 20
+Frequency (ms): 200
+Critical percentage: 0
+Risk percentage: 0
+Normal percentage: 100
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-05/clients-group-3
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-05/clients-group-3/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-05; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g3-1: callback port 41004
+  lab-bus-g3-2: callback port 41005
+
+============================================================
+Role: clients
+Run ID: 20261204-normal
+Hostname: elw-b238-03
+Host group: 5
+Client address: elw-b238-03
+Server address: elw-b238-09
+Clients on this host: 1
+Fleet client target: 10
+Image count per client: 20
+Frequency (ms): 200
+Critical percentage: 0
+Risk percentage: 0
+Normal percentage: 100
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-03/clients-group-5
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-03/clients-group-5/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-03; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g5-1: callback port 41008
+
+============================================================
+Role: clients
+Run ID: 20261204-normal
+Hostname: elw-b238-04
+Host group: 4
+Client address: elw-b238-04
+Server address: elw-b238-09
+Clients on this host: 2
+Fleet client target: 10
+Image count per client: 20
+Frequency (ms): 200
+Critical percentage: 0
+Risk percentage: 0
+Normal percentage: 100
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-04/clients-group-4
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-04/clients-group-4/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-04; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g4-1: callback port 41006
+  lab-bus-g4-2: callback port 41007
+
+============================================================
+Role: clients
+Run ID: 20261204-normal
+Hostname: elw-b238-06
+Host group: 2
+Client address: elw-b238-06
+Server address: elw-b238-09
+Clients on this host: 2
+Fleet client target: 10
+Image count per client: 20
+Frequency (ms): 200
+Critical percentage: 0
+Risk percentage: 0
+Normal percentage: 100
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-06/clients-group-2
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-06/clients-group-2/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-06; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g2-1: callback port 41002
+  lab-bus-g2-2: callback port 41003
+
+============================================================
+Role: clients
+Run ID: 20261204-normal
+Hostname: elw-b238-02
+Host group: 6
+Client address: elw-b238-02
+Server address: elw-b238-09
+Clients on this host: 1
+Fleet client target: 10
+Image count per client: 20
+Frequency (ms): 200
+Critical percentage: 0
+Risk percentage: 0
+Normal percentage: 100
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-02/clients-group-6
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-normal/elw-b238-02/clients-group-6/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-02; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g6-1: callback port 41009
+

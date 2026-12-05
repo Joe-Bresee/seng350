@@ -1,0 +1,254 @@
+============================================================
+Role: server
+Run ID: 20261204-rate-1000
+Hostname: elw-b238-09
+Server address: elw-b238-09
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-09/server
+Image storage: /home/josephkbresee/SENG350/final_project/seng350/storage/lab/20261204-rate-1000/elw-b238-09/server
+Broker config: Registry.Endpoints=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-09
+Server config: Service.Endpoints=tcp -h elw-b238-09 -p 8000; BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-09; Ice.ThreadPool.Server.Size=4; Ice.MessageSizeMax=10000
+
+============================================================
+Role: display
+Run ID: 20261204-rate-1000
+Hostname: elw-b238-08
+Display ID: occ-2
+Display address: elw-b238-08
+Server address: elw-b238-09
+Callback port: 42001
+Logs/configuration directory: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-08/display-occ-2
+Display log: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-08/display-occ-2/display.log
+Display config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-08; Ice.MessageSizeMax=10000
+
+============================================================
+Role: display
+Run ID: 20261204-rate-1000
+Hostname: elw-b238-08
+Display ID: occ-1
+Display address: elw-b238-08
+Server address: elw-b238-09
+Callback port: 42000
+Logs/configuration directory: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-08/display-occ-1
+Display log: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-08/display-occ-1/display.log
+Display config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-08; Ice.MessageSizeMax=10000
+
+============================================================
+Role: clients
+Run ID: 20261204-rate-1000
+Hostname: elw-b238-07
+Host group: 1
+Client address: elw-b238-07
+Server address: elw-b238-09
+Clients on this host: 17
+Fleet client target: 100
+Image count per client: 200
+Frequency (ms): 1000
+Critical percentage: 50
+Risk percentage: 10
+Normal percentage: 0
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-07/clients-group-1
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-07/clients-group-1/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-07; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g1-1: callback port 41000
+  lab-bus-g1-2: callback port 41001
+  lab-bus-g1-3: callback port 41002
+  lab-bus-g1-4: callback port 41003
+  lab-bus-g1-5: callback port 41004
+  lab-bus-g1-6: callback port 41005
+  lab-bus-g1-7: callback port 41006
+  lab-bus-g1-8: callback port 41007
+  lab-bus-g1-9: callback port 41008
+  lab-bus-g1-10: callback port 41009
+  lab-bus-g1-11: callback port 41010
+  lab-bus-g1-12: callback port 41011
+  lab-bus-g1-13: callback port 41012
+  lab-bus-g1-14: callback port 41013
+  lab-bus-g1-15: callback port 41014
+  lab-bus-g1-16: callback port 41015
+  lab-bus-g1-17: callback port 41016
+
+============================================================
+Role: clients
+Run ID: 20261204-rate-1000
+Hostname: elw-b238-04
+Host group: 4
+Client address: elw-b238-04
+Server address: elw-b238-09
+Clients on this host: 17
+Fleet client target: 100
+Image count per client: 200
+Frequency (ms): 1000
+Critical percentage: 50
+Risk percentage: 10
+Normal percentage: 0
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-04/clients-group-4
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-04/clients-group-4/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-04; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g4-1: callback port 41051
+  lab-bus-g4-2: callback port 41052
+  lab-bus-g4-3: callback port 41053
+  lab-bus-g4-4: callback port 41054
+  lab-bus-g4-5: callback port 41055
+  lab-bus-g4-6: callback port 41056
+  lab-bus-g4-7: callback port 41057
+  lab-bus-g4-8: callback port 41058
+  lab-bus-g4-9: callback port 41059
+  lab-bus-g4-10: callback port 41060
+  lab-bus-g4-11: callback port 41061
+  lab-bus-g4-12: callback port 41062
+  lab-bus-g4-13: callback port 41063
+  lab-bus-g4-14: callback port 41064
+  lab-bus-g4-15: callback port 41065
+  lab-bus-g4-16: callback port 41066
+  lab-bus-g4-17: callback port 41067
+
+============================================================
+Role: clients
+Run ID: 20261204-rate-1000
+Hostname: elw-b238-05
+Host group: 3
+Client address: elw-b238-05
+Server address: elw-b238-09
+Clients on this host: 17
+Fleet client target: 100
+Image count per client: 200
+Frequency (ms): 1000
+Critical percentage: 50
+Risk percentage: 10
+Normal percentage: 0
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-05/clients-group-3
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-05/clients-group-3/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-05; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g3-1: callback port 41034
+  lab-bus-g3-2: callback port 41035
+  lab-bus-g3-3: callback port 41036
+  lab-bus-g3-4: callback port 41037
+  lab-bus-g3-5: callback port 41038
+  lab-bus-g3-6: callback port 41039
+  lab-bus-g3-7: callback port 41040
+  lab-bus-g3-8: callback port 41041
+  lab-bus-g3-9: callback port 41042
+  lab-bus-g3-10: callback port 41043
+  lab-bus-g3-11: callback port 41044
+  lab-bus-g3-12: callback port 41045
+  lab-bus-g3-13: callback port 41046
+  lab-bus-g3-14: callback port 41047
+  lab-bus-g3-15: callback port 41048
+  lab-bus-g3-16: callback port 41049
+  lab-bus-g3-17: callback port 41050
+
+============================================================
+Role: clients
+Run ID: 20261204-rate-1000
+Hostname: elw-b238-03
+Host group: 5
+Client address: elw-b238-03
+Server address: elw-b238-09
+Clients on this host: 16
+Fleet client target: 100
+Image count per client: 200
+Frequency (ms): 1000
+Critical percentage: 50
+Risk percentage: 10
+Normal percentage: 0
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-03/clients-group-5
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-03/clients-group-5/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-03; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g5-1: callback port 41068
+  lab-bus-g5-2: callback port 41069
+  lab-bus-g5-3: callback port 41070
+  lab-bus-g5-4: callback port 41071
+  lab-bus-g5-5: callback port 41072
+  lab-bus-g5-6: callback port 41073
+  lab-bus-g5-7: callback port 41074
+  lab-bus-g5-8: callback port 41075
+  lab-bus-g5-9: callback port 41076
+  lab-bus-g5-10: callback port 41077
+  lab-bus-g5-11: callback port 41078
+  lab-bus-g5-12: callback port 41079
+  lab-bus-g5-13: callback port 41080
+  lab-bus-g5-14: callback port 41081
+  lab-bus-g5-15: callback port 41082
+  lab-bus-g5-16: callback port 41083
+
+============================================================
+Role: clients
+Run ID: 20261204-rate-1000
+Hostname: elw-b238-06
+Host group: 2
+Client address: elw-b238-06
+Server address: elw-b238-09
+Clients on this host: 17
+Fleet client target: 100
+Image count per client: 200
+Frequency (ms): 1000
+Critical percentage: 50
+Risk percentage: 10
+Normal percentage: 0
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-06/clients-group-2
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-06/clients-group-2/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-06; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g2-1: callback port 41017
+  lab-bus-g2-2: callback port 41018
+  lab-bus-g2-3: callback port 41019
+  lab-bus-g2-4: callback port 41020
+  lab-bus-g2-5: callback port 41021
+  lab-bus-g2-6: callback port 41022
+  lab-bus-g2-7: callback port 41023
+  lab-bus-g2-8: callback port 41024
+  lab-bus-g2-9: callback port 41025
+  lab-bus-g2-10: callback port 41026
+  lab-bus-g2-11: callback port 41027
+  lab-bus-g2-12: callback port 41028
+  lab-bus-g2-13: callback port 41029
+  lab-bus-g2-14: callback port 41030
+  lab-bus-g2-15: callback port 41031
+  lab-bus-g2-16: callback port 41032
+  lab-bus-g2-17: callback port 41033
+
+============================================================
+Role: clients
+Run ID: 20261204-rate-1000
+Hostname: elw-b238-02
+Host group: 6
+Client address: elw-b238-02
+Server address: elw-b238-09
+Clients on this host: 16
+Fleet client target: 100
+Image count per client: 200
+Frequency (ms): 1000
+Critical percentage: 50
+Risk percentage: 10
+Normal percentage: 0
+Callback base port: 41000
+Logs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-02/clients-group-6
+Raw metrics CSVs: /home/josephkbresee/SENG350/final_project/seng350/experiments/20261204-rate-1000/elw-b238-02/clients-group-6/raw-metrics
+Client config: BrokerRegistry.Proxy=tcp -h elw-b238-09 -p 10000; Ice.Default.Host=elw-b238-02; Ice.MessageSizeMax=10000
+Client instances:
+  lab-bus-g6-1: callback port 41084
+  lab-bus-g6-2: callback port 41085
+  lab-bus-g6-3: callback port 41086
+  lab-bus-g6-4: callback port 41087
+  lab-bus-g6-5: callback port 41088
+  lab-bus-g6-6: callback port 41089
+  lab-bus-g6-7: callback port 41090
+  lab-bus-g6-8: callback port 41091
+  lab-bus-g6-9: callback port 41092
+  lab-bus-g6-10: callback port 41093
+  lab-bus-g6-11: callback port 41094
+  lab-bus-g6-12: callback port 41095
+  lab-bus-g6-13: callback port 41096
+  lab-bus-g6-14: callback port 41097
+  lab-bus-g6-15: callback port 41098
+  lab-bus-g6-16: callback port 41099
+

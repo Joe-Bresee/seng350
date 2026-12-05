@@ -1,9 +1,20 @@
-BACKLOG
-TODO: add to gitlab (commit history?)
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install matplotlib pandas openpyxl
 
-//create 4 panes
-tmux kill-session -t lab-clients 2>/dev/null; tmux new-session -d -s lab-clients; for i in {1..5}; do tmux split-window -t lab-clients:0; done; tmux select-layout -t lab-clients:0 tiled; tmux attach-session -t lab-clients
-//create 2 more panes
-tmux split-window -t lab-clients:0 && tmux split-window -t lab-clients:0 && tmux select-layout -t lab-clients:0 tiled
-//synchronize-panes
-ctrl+b, then :, 'setw synchronize-panes on', enter.
+TOTAL_BUS=10 IMAGE_COUNT=20 bash scripts/collect-lab-benchmark.sh 20261204-broadcast 11.0
+TOTAL_BUS=10 IMAGE_COUNT=20 bash scripts/collect-lab-benchmark.sh 20261204-critical 10.9
+TOTAL_BUS=10 IMAGE_COUNT=20 bash scripts/collect-lab-benchmark.sh 20261204-risk 10.6
+TOTAL_BUS=10 IMAGE_COUNT=20 bash scripts/collect-lab-benchmark.sh 20261204-normal 10.7
+TOTAL_BUS=10 IMAGE_COUNT=100 bash scripts/collect-lab-benchmark.sh 20261204-mixed 29.5
+TOTAL_BUS=10 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-scale-10 55.2
+TOTAL_BUS=50 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-scale-50 68.0
+TOTAL_BUS=100 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-scale-100 75.9
+TOTAL_BUS=10 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-saturation-10 11.3
+TOTAL_BUS=50 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-saturation-50 26.5
+TOTAL_BUS=100 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-saturation-100 51.1
+TOTAL_BUS=100 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-fanout 53.2
+TOTAL_BUS=100 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-critical-latency 48.7
+TOTAL_BUS=100 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-rate-1000 222.1
+TOTAL_BUS=100 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-rate-200 74.8
+TOTAL_BUS=100 IMAGE_COUNT=200 bash scripts/collect-lab-benchmark.sh 20261204-rate-50 51.6
