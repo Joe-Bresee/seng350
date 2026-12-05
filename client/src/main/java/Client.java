@@ -34,6 +34,7 @@ public class Client {
             normalPercentage);
         Path metricsPath = args.length > 4 && !args[4].isEmpty() ? Paths.get(args[4]) : null;
         String startSignalFile = args.length > 5 ? args[5] : null;
+        resetMetricsFiles(metricsPath);
 
         try (com.zeroc.Ice.Communicator communicator =
                      Util.initialize(new String[0], "client.cfg")) {
@@ -67,10 +68,11 @@ public class Client {
                 long batchStart = System.nanoTime();
                 long archivedMessages = 0;
                 long notificationExpected = 0;
-                long notificationDelivered = 0;
-                long notificationSuccessfulMessages = 0;
+                long notificationQueued = 0;
+                long targetedNotificationExpected = 0;
+                long targetedNotificationDelivered = 0;
                 long generalInterestExpected = 0;
-                long generalInterestDelivered = 0;
+                long generalInterestQueued = 0;
                 long criticalAlerts = 0;
                 long riskAlerts = 0;
                 long normalMessages = 0;
@@ -83,7 +85,7 @@ public class Client {
                     if (metrics != null) {
                         metrics.write("bus_id,sequence,message_id,tag,latency_ms,"
                                 + "jitter_ms,archive_success,notification_expected,"
-                                + "notification_delivered,notification_success,"
+                                + "notification_delivered,notification_queued,notification_success,"
                                 + "throughput_msg_per_sec,archive_success_rate");
                         metrics.newLine();
                     }
@@ -102,16 +104,21 @@ public class Client {
                             receipt = notificationSubject.sendMessage(message);
                         } catch (Exception exception) {
                             System.err.printf(Locale.ROOT,
-                                    "Send failed: bus=%s sequence=%d error=%s%n",
-                                    busId, i + 1, exception.getMessage());
+                                    "Send failed: bus=%s sequence=%d error=%s: %s%n",
+                                    busId, i + 1, exception.getClass().getSimpleName(),
+                                    exception.getMessage());
                         }
                         long latencyNanos = System.nanoTime() - sendStart;
                         boolean archived = receipt != null && receipt.archived;
                         boolean receiptValid = receipt != null;
                         int expected = receipt == null ? 0 : receipt.notificationsExpected;
                         int delivered = receipt == null ? 0 : receipt.notificationsDelivered;
+                        int queued = receipt == null ? 0 : receipt.notificationsQueued;
                         if (receipt != null && (!messageId.equals(receipt.messageId)
-                                || expected < 0 || delivered < 0 || delivered > expected)) {
+                            || expected < 0 || delivered < 0 || delivered > expected
+                            || queued < 0 || queued > expected
+                            || ("GENERALINTEREST".equals(tag) && delivered != 0)
+                            || (!"GENERALINTEREST".equals(tag) && queued != 0))) {
                             archived = false;
                             receiptValid = false;
                             System.err.printf(Locale.ROOT,
@@ -132,17 +139,18 @@ public class Client {
                             archivedMessages++;
                         }
                         notificationExpected += expected;
-                        notificationDelivered += delivered;
-                        if (receiptValid && delivered == expected) {
-                            notificationSuccessfulMessages++;
-                        }
+                        notificationQueued += queued;
                         if ("GENERALINTEREST".equals(tag)) {
                             generalInterestExpected += expected;
-                            generalInterestDelivered += delivered;
+                            generalInterestQueued += queued;
                         } else if ("CRITICAL".equals(tag)) {
                             criticalAlerts++;
+                            targetedNotificationExpected += expected;
+                            targetedNotificationDelivered += delivered;
                         } else if ("RISK".equals(tag)) {
                             riskAlerts++;
+                            targetedNotificationExpected += expected;
+                            targetedNotificationDelivered += delivered;
                         } else if ("NORMAL".equals(tag)) {
                             normalMessages++;
                         }
@@ -151,7 +159,7 @@ public class Client {
                         if (metrics != null) {
                             writeMetric(metrics, busId, i + 1, messageId, tag, latencyMs,
                                     jitterMs, archived, receiptValid && delivered == expected,
-                                    expected, delivered,
+                                    expected, delivered, queued,
                                     archivedMessages, i + 1, elapsedNanos);
                         }
                         if (!Boolean.getBoolean("benchmark.quiet")) {
@@ -165,34 +173,42 @@ public class Client {
                     }
                 }
 
-                double elapsedSeconds = (System.nanoTime() - batchStart) / 1_000_000_000.0;
+                long batchEnd = System.nanoTime();
+                System.out.println("Client workload finished: bus=" + busId);
+                awaitStartSignal(completionSignalFile);
+                awaitNotificationDrain();
+                writeNotificationSummary(metricsPath, busId, subscriber);
+
+                double elapsedSeconds = (batchEnd - batchStart) / 1_000_000_000.0;
                 double throughput = elapsedSeconds == 0 ? 0 : archivedMessages / elapsedSeconds;
-                double notificationDeliveryRate = notificationExpected == 0 ? 1
-                        : (double) notificationDelivered / notificationExpected;
-                double notificationMessageSuccessRate =
-                        (double) notificationSuccessfulMessages / imageCount;
+                double targetedNotificationDeliveryRate = targetedNotificationExpected == 0 ? 1
+                        : (double) targetedNotificationDelivered / targetedNotificationExpected;
                 double jitterStdDevMs = Math.sqrt(latencyM2 / Math.max(1, samples));
                 System.out.printf(Locale.ROOT,
                         "Client summary: bus=%s messages=%d archived=%d archiveSuccessRate=%.4f "
-                                + "notificationExpected=%d notificationDelivered=%d "
-                                + "notificationDeliveryRate=%.4f "
-                                + "notificationMessageSuccessRate=%.4f generalInterestExpected=%d "
-                                + "generalInterestDelivered=%d criticalAlerts=%d riskAlerts=%d "
-                                + "normalMessages=%d "
+                        + "notificationExpected=%d notificationQueued=%d "
+                        + "targetedNotificationDelivered=%d "
+                        + "targetedNotificationDeliveryRate=%.4f "
+                        + "generalInterestExpected=%d generalInterestQueued=%d "
+                        + "generalInterestNotificationsReceived=%d "
+                        + "criticalActionsReceived=%d riskNotificationsReceived=%d "
+                        + "criticalAlerts=%d riskAlerts=%d "
+                    + "normalMessages=%d "
                                 + "meanAcknowledgementLatencyMs=%.3f latencyStdDevMs=%.3f "
                                 + "throughput=%.2f msg/sec%n",
                         busId, imageCount, archivedMessages,
                         (double) archivedMessages / imageCount, notificationExpected,
-                        notificationDelivered, notificationDeliveryRate,
-                        notificationMessageSuccessRate, generalInterestExpected,
-                        generalInterestDelivered, criticalAlerts, riskAlerts, normalMessages,
+                        notificationQueued, targetedNotificationDelivered,
+                        targetedNotificationDeliveryRate, generalInterestExpected,
+                        generalInterestQueued, subscriber.generalInterestReceived(),
+                        subscriber.criticalActionsReceived(), subscriber.riskAlertsReceived(),
+                        criticalAlerts, riskAlerts, normalMessages,
                         meanLatencyMs,
                         jitterStdDevMs, throughput);
 
                 boolean workloadSuccessful = archivedMessages == imageCount
-                        && notificationDelivered == notificationExpected;
-                System.out.println("Client workload finished: bus=" + busId);
-                awaitStartSignal(completionSignalFile);
+                        && targetedNotificationDelivered == targetedNotificationExpected
+                        && generalInterestQueued == generalInterestExpected;
                 System.out.println("Client complete: bus=" + busId);
                 if (!workloadSuccessful) {
                     throw new IllegalStateException(
@@ -295,19 +311,69 @@ public class Client {
         return Files.newBufferedWriter(metricsPath);
     }
 
+    private static void resetMetricsFiles(Path metricsPath) throws IOException {
+        if (metricsPath == null) {
+            return;
+        }
+        Path absolutePath = metricsPath.toAbsolutePath();
+        Path parent = absolutePath.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        Files.deleteIfExists(absolutePath);
+        Files.deleteIfExists(notificationSummaryPath(absolutePath));
+    }
+
+    private static Path notificationSummaryPath(Path metricsPath) {
+        String fileName = metricsPath.getFileName().toString();
+        String summaryName = fileName.endsWith(".csv")
+                ? fileName.substring(0, fileName.length() - 4) + "-notifications.csv"
+                : fileName + "-notifications.csv";
+        return metricsPath.resolveSibling(summaryName);
+    }
+
+    private static void awaitNotificationDrain() throws InterruptedException {
+        long drainMs = Long.getLong("client.notification.drain.ms", 3000L);
+        if (drainMs < 0) {
+            throw new IllegalArgumentException("client.notification.drain.ms cannot be negative");
+        }
+        if (drainMs > 0) {
+            Thread.sleep(drainMs);
+        }
+    }
+
+    private static void writeNotificationSummary(Path metricsPath, String busId,
+                                                 BusNotificationSubscriber subscriber)
+            throws IOException {
+        if (metricsPath == null) {
+            return;
+        }
+        Path summaryPath = notificationSummaryPath(metricsPath.toAbsolutePath());
+        try (BufferedWriter summary = Files.newBufferedWriter(summaryPath)) {
+            summary.write("bus_id,general_interest_received,critical_actions_received,"
+                    + "risk_notifications_received");
+            summary.newLine();
+            summary.write(String.format(Locale.ROOT, "%s,%d,%d,%d", busId,
+                    subscriber.generalInterestReceived(), subscriber.criticalActionsReceived(),
+                    subscriber.riskAlertsReceived()));
+            summary.newLine();
+        }
+    }
+
     private static void writeMetric(BufferedWriter writer, String busId, int sequence,
                                     String messageId, String tag, double latencyMs,
                                     double jitterMs, boolean archived, boolean notificationSuccess,
                                     int expected,
-                                    int delivered, long successfulMessages,
+                                    int delivered, int queued, long successfulMessages,
                                     int attemptedMessages, long elapsedNanos)
             throws IOException {
         double elapsedSeconds = elapsedNanos / 1_000_000_000.0;
         double throughput = elapsedSeconds == 0 ? 0 : successfulMessages / elapsedSeconds;
         writer.write(String.format(Locale.ROOT,
-                "%s,%d,%s,%s,%.6f,%.6f,%d,%d,%d,%d,%.6f,%.6f",
+            "%s,%d,%s,%s,%.6f,%.6f,%d,%d,%d,%d,%d,%.6f,%.6f",
                 busId, sequence, messageId, tag, latencyMs, jitterMs,
-                archived ? 1 : 0, expected, delivered, notificationSuccess ? 1 : 0,
+            archived ? 1 : 0, expected, delivered, queued,
+            notificationSuccess ? 1 : 0,
                 throughput, (double) successfulMessages / attemptedMessages));
         writer.newLine();
     }

@@ -1,6 +1,6 @@
 BACKLOG
-TODO: ASK ABOUT FAILURES IN 100-BUS RUN UNDER TEST experiments/2
-TODO: implement correct screenshot method from brightspace?
+TODO: de-vibe
+TODO: add to gitlab (commit history?)
 
 //create 4 panes
 tmux kill-session -t lab-clients 2>/dev/null; tmux new-session -d -s lab-clients; for i in {1..5}; do tmux split-window -t lab-clients:0; done; tmux select-layout -t lab-clients:0 tiled; tmux attach-session -t lab-clients

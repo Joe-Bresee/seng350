@@ -26,6 +26,7 @@ module Demo
     {
         int expected;
         int delivered;
+        int queued;
     };
 
     struct IngestReceipt
@@ -35,6 +36,7 @@ module Demo
         long storedAtEpochMillis;
         int notificationsExpected;
         int notificationsDelivered;
+        int notificationsQueued;
     };
 
     interface BusNotificationObserver

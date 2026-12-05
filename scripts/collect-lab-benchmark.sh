@@ -87,6 +87,7 @@ mkdir -p "$COLLECTED_DIR" "$COLLECTED_HOST_METADATA_DIR" "$REPORT_DIR"
 rm -f "$RAW_OUTPUT" "$SUMMARY_OUTPUT"
 
 raw_files=()
+notification_summary_args=()
 for group in {1..6}; do
     host="${CLIENT_HOSTS[$((group - 1))]}"
     group_bus_count="${GROUP_BUS_COUNTS[$((group - 1))]}"
@@ -99,6 +100,14 @@ for group in {1..6}; do
             fail "Could not collect $remote_file (check RUN_ID, remote project path, and SSH access)."
         fi
         raw_files+=("$local_file")
+
+        remote_summary="$REMOTE_PROJECT_DIR/experiments/$RUN_ID/$host/clients-group-$group/raw-metrics/$bus_id-notifications.csv"
+        local_summary="$COLLECTED_DIR/$bus_id-notifications.csv"
+        echo "Collecting callback receipt counts for $bus_id from $host"
+        if ! scp -q "$host:$remote_summary" "$local_summary"; then
+            fail "Could not collect $remote_summary (ensure the client completed the asynchronous-notification drain)."
+        fi
+        notification_summary_args+=(--notification-summary "$local_summary")
     done
 done
 
@@ -152,6 +161,7 @@ python3 "$ROOT_DIR/scripts/aggregate-benchmark.py" \
     --duration-seconds "$DURATION_SECONDS" \
     --raw-output "$RAW_OUTPUT" \
     --summary-output "$SUMMARY_OUTPUT" \
+    "${notification_summary_args[@]}" \
     "${raw_files[@]}"
 
 python3 "$ROOT_DIR/scripts/generate-lab-benchmark-report.py" \

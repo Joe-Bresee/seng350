@@ -63,6 +63,23 @@ contains runtime image data.
 - `data/` is reserved for local input or scratch datasets and is ignored by
   Git. Preserve raw benchmark evidence when preparing a submission.
 
+General-interest and OCC display callbacks are dispatched asynchronously so
+their response time does not extend image-ingestion acknowledgement latency.
+Critical and risk notifications to their originating bus remain synchronous so
+their measured acknowledgement includes targeted alert delivery. The server
+limits outstanding asynchronous callbacks with the `notification.max.inflight`
+JVM property (default `20000`); a callback that cannot be admitted is counted
+as dropped, not delivered. Ingest receipts distinguish `notificationsQueued`
+from `notificationsDelivered` for this reason. Bus clients keep their callback
+adapters active for a 3-second drain period after sending; adjust this with the
+`client.notification.drain.ms` JVM property when running clients directly.
+
+Each client writes a `*-notifications.csv` sidecar with callback counts actually
+received. The lab collector requires these sidecars and combines their
+general-interest counts with per-message expected fan-out counts. Thus
+`general_interest_delivery_rate` measures received callbacks, not callbacks
+merely queued by the server.
+
 This project uses ZeroC Ice Slice contracts for image submissions, observer
 notifications, MVC subject operations, and a broker service registry.
 

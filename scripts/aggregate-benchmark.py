@@ -17,6 +17,7 @@ RAW_FIELDS = {
     "archive_success",
     "notification_expected",
     "notification_delivered",
+    "notification_queued",
     "notification_success",
     "throughput_msg_per_sec",
     "archive_success_rate",
@@ -31,7 +32,7 @@ SUMMARY_FIELDS = [
     "notifications_expected",
     "notifications_delivered",
     "notification_success_rate",
-    "notification_message_success_rate",
+    "targeted_notification_message_success_rate",
     "general_interest_expected",
     "general_interest_delivered",
     "general_interest_delivery_rate",
@@ -66,6 +67,7 @@ COMBINED_RAW_FIELDS = [
     "archive_success",
     "notification_expected",
     "notification_delivered",
+    "notification_queued",
     "notification_success",
     "throughput_msg_per_sec",
     "success_rate",
@@ -116,13 +118,16 @@ def read_samples(paths, expected_per_client):
             sample["archive_success"] = int(sample["archive_success"])
             sample["notification_expected"] = int(sample["notification_expected"])
             sample["notification_delivered"] = int(sample["notification_delivered"])
+            sample["notification_queued"] = int(sample["notification_queued"])
             sample["notification_success"] = int(sample["notification_success"])
             if (sample["archive_success"] not in (0, 1)
                     or sample["notification_success"] not in (0, 1)):
                 raise ValueError(f"invalid success flag for {message_id}")
             if (sample["notification_expected"] < 0
                     or sample["notification_delivered"] < 0
-                    or sample["notification_delivered"] > sample["notification_expected"]):
+                    or sample["notification_delivered"] > sample["notification_expected"]
+                    or sample["notification_queued"] < 0
+                    or sample["notification_queued"] > sample["notification_expected"]):
                 raise ValueError(f"invalid notification counts for {message_id}")
             if not math.isfinite(sample["latency_ms"]) or sample["latency_ms"] < 0:
                 raise ValueError(f"invalid acknowledgement latency for {message_id}")
@@ -133,6 +138,51 @@ def read_samples(paths, expected_per_client):
     return samples, seen_buses
 
 
+def read_notification_summaries(paths, expected_buses):
+    received = {
+        "general_interest": 0,
+        "critical_actions": 0,
+        "risk_notifications": 0,
+    }
+    seen_buses = set()
+    for path in paths:
+        with path.open(newline="", encoding="utf-8") as summary_file:
+            reader = csv.DictReader(summary_file)
+            required_fields = {
+                "bus_id",
+                "general_interest_received",
+                "critical_actions_received",
+                "risk_notifications_received",
+            }
+            if not reader.fieldnames or not required_fields.issubset(reader.fieldnames):
+                raise ValueError(f"{path} does not have the required notification summary columns")
+            rows = list(reader)
+        if len(rows) != 1:
+            raise ValueError(f"{path} must contain exactly one notification summary row")
+        row = rows[0]
+        bus_id = row["bus_id"]
+        if not bus_id or bus_id in seen_buses:
+            raise ValueError(f"duplicate or empty bus ID in notification summaries: {bus_id}")
+        seen_buses.add(bus_id)
+        try:
+            general_interest = int(row["general_interest_received"])
+            critical_actions = int(row["critical_actions_received"])
+            risk_notifications = int(row["risk_notifications_received"])
+        except (KeyError, ValueError) as exception:
+            raise ValueError(f"invalid notification counters in {path}") from exception
+        if min(general_interest, critical_actions, risk_notifications) < 0:
+            raise ValueError(f"negative notification count in {path}")
+        received["general_interest"] += general_interest
+        received["critical_actions"] += critical_actions
+        received["risk_notifications"] += risk_notifications
+
+    if seen_buses != expected_buses:
+        missing = sorted(expected_buses - seen_buses)
+        unexpected = sorted(seen_buses - expected_buses)
+        raise ValueError(f"notification summary bus mismatch; missing={missing}, unexpected={unexpected}")
+    return received
+
+
 def main():
     parser = argparse.ArgumentParser(description="Aggregate raw Ice broker benchmark metrics.")
     parser.add_argument("--bus-count", required=True, type=int)
@@ -141,6 +191,7 @@ def main():
     parser.add_argument("--duration-seconds", required=True, type=float)
     parser.add_argument("--raw-output", required=True, type=Path)
     parser.add_argument("--summary-output", required=True, type=Path)
+    parser.add_argument("--notification-summary", required=True, action="append", type=Path)
     parser.add_argument("raw_files", nargs="+", type=Path)
     arguments = parser.parse_args()
 
@@ -155,6 +206,9 @@ def main():
         samples, buses = read_samples(arguments.raw_files, arguments.image_count)
         if len(buses) != arguments.bus_count:
             raise ValueError(f"found {len(buses)} distinct buses; expected {arguments.bus_count}")
+        callback_receipts = read_notification_summaries(
+            arguments.notification_summary, buses
+        )
         latencies = [sample["latency_ms"] for sample in samples]
         jitters = [sample["jitter_ms"] for sample in samples]
         critical_latencies = [
@@ -166,12 +220,22 @@ def main():
         normal_count = sum(sample["tag"] == "NORMAL" for sample in samples)
         archived = sum(sample["archive_success"] for sample in samples)
         notifications_expected = sum(sample["notification_expected"] for sample in samples)
-        notifications_delivered = sum(sample["notification_delivered"] for sample in samples)
         general_interest = [
             sample for sample in samples if sample["tag"] == "GENERALINTEREST"
         ]
         gi_expected = sum(sample["notification_expected"] for sample in general_interest)
-        gi_delivered = sum(sample["notification_delivered"] for sample in general_interest)
+        gi_delivered = callback_receipts["general_interest"]
+        targeted_notifications_delivered = (
+            callback_receipts["critical_actions"] + callback_receipts["risk_notifications"]
+        )
+        targeted_notifications_expected = sum(
+            sample["notification_expected"]
+            for sample in samples if sample["tag"] in ("CRITICAL", "RISK")
+        )
+        notifications_delivered = gi_delivered + targeted_notifications_delivered
+        targeted_notifications = [
+            sample for sample in samples if sample["tag"] in ("CRITICAL", "RISK")
+        ]
 
         summary = {
             "bus_count": arguments.bus_count,
@@ -182,8 +246,8 @@ def main():
             "notifications_expected": notifications_expected,
             "notifications_delivered": notifications_delivered,
             "notification_success_rate": rate(notifications_delivered, notifications_expected),
-            "notification_message_success_rate": rate(
-                sum(sample["notification_success"] for sample in samples), len(samples)
+            "targeted_notification_message_success_rate": rate(
+                targeted_notifications_delivered, targeted_notifications_expected,
             ),
             "general_interest_expected": gi_expected,
             "general_interest_delivered": gi_delivered,

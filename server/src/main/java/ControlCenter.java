@@ -7,12 +7,15 @@ import Demo.DisplayRegistration;
 import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class ControlCenter implements Demo.NotificationSubject {
     private static final long CALLBACK_TIMEOUT_SECONDS = 10;
+    private static final int DEFAULT_MAX_IN_FLIGHT_CALLBACKS = 20_000;
 
     private final BrokerRegistryPrx registry;
     private final ImageStorage imageStorage;
@@ -20,6 +23,7 @@ public class ControlCenter implements Demo.NotificationSubject {
     private final OCCAlertView alertView;
     private final CriticalityProcessor criticalityProcessor = new CriticalityProcessor();
     private final AtomicInteger processedMessages = new AtomicInteger();
+    private final Semaphore callbackPermits = new Semaphore(maxInFlightCallbacks());
 
     public ControlCenter(BrokerRegistryPrx registry, AlertModelStore alertModel, OCCAlertView alertView) {
         this.registry = registry;
@@ -60,11 +64,13 @@ public class ControlCenter implements Demo.NotificationSubject {
 
         int notificationsExpected = 0;
         int notificationsDelivered = 0;
+        int notificationsQueued = 0;
         if (tag != CriticalityProcessor.EventTag.NORMAL) {
             Demo.Alert alert = alertFor(message, tag);
             Demo.NotificationReceipt notificationReceipt = handleAlert(alert);
             notificationsExpected = notificationReceipt.expected;
             notificationsDelivered = notificationReceipt.delivered;
+            notificationsQueued = notificationReceipt.queued;
         }
 
         int count = processedMessages.incrementAndGet();
@@ -72,7 +78,8 @@ public class ControlCenter implements Demo.NotificationSubject {
             System.out.println("Processed messages: " + count);
         }
         return new Demo.IngestReceipt(message.messageId, true,
-                System.currentTimeMillis(), notificationsExpected, notificationsDelivered);
+            System.currentTimeMillis(), notificationsExpected, notificationsDelivered,
+            notificationsQueued);
     }
 
     public Demo.NotificationReceipt handleAlert(Demo.Alert alert, Current current) {
@@ -85,30 +92,35 @@ public class ControlCenter implements Demo.NotificationSubject {
         notifyDisplays(alert);
 
         if ("GENERALINTEREST".equals(alert.tag)) {
-            return notifyClients("GENERALINTEREST from " + alert.busId, null);
+            return enqueueClientNotifications("GENERALINTEREST from " + alert.busId, null);
         }
         if ("CRITICAL".equals(alert.tag)) {
-            return notifyClients("ACTION for " + alert.busId, alert.busId);
+            return notifyClientsSynchronously("ACTION for " + alert.busId, alert.busId);
         }
         if ("RISK".equals(alert.tag)) {
-            return notifyClients("RISK for " + alert.busId, alert.busId);
+            return notifyClientsSynchronously("RISK for " + alert.busId, alert.busId);
         }
         throw new IllegalArgumentException("Unsupported alert tag: " + alert.tag);
     }
 
     private void notifyDisplays(Demo.Alert alert) {
         for (DisplayRegistration display : registry.listDisplays()) {
+            if (!callbackPermits.tryAcquire()) {
+                continue;
+            }
             try {
-                display.view.displayAlertAsync(alert)
-                        .get(CALLBACK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                System.err.println("Interrupted notifying OCC display " + display.displayId);
-                return;
-            } catch (java.util.concurrent.ExecutionException | TimeoutException
-                     | RuntimeException exception) {
+                display.view.displayAlertAsync(alert).whenComplete((ignored, failure) -> {
+                    callbackPermits.release();
+                    if (failure != null) {
+                        System.err.println("Unable to notify OCC display " + display.displayId
+                                + ": " + failure);
+                        removeUnreachableDisplay(display);
+                    }
+                });
+            } catch (RuntimeException exception) {
+                callbackPermits.release();
                 System.err.println("Unable to notify OCC display " + display.displayId + ": "
-                        + exception.getMessage());
+                        + exception);
                 removeUnreachableDisplay(display);
             }
         }
@@ -123,7 +135,40 @@ public class ControlCenter implements Demo.NotificationSubject {
         }
     }
 
-    private Demo.NotificationReceipt notifyClients(String message, String targetBusId) {
+    private Demo.NotificationReceipt enqueueClientNotifications(String message, String targetBusId) {
+        ClientRegistration[] clients = registry.listClients();
+        int expected = 0;
+        int queued = 0;
+        for (ClientRegistration client : clients) {
+            if (targetBusId != null && !targetBusId.equals(client.busId)) {
+                continue;
+            }
+            expected++;
+            if (!callbackPermits.tryAcquire()) {
+                continue;
+            }
+            try {
+                CompletableFuture<Void> notification = client.observer.notifyCallbackAsync(message);
+                queued++;
+                notification.whenComplete((ignored, failure) -> {
+                    callbackPermits.release();
+                    if (failure != null) {
+                        System.err.println("Unable to notify observer " + client.busId + ": "
+                                + failure);
+                        removeUnreachableClient(client);
+                    }
+                });
+            } catch (RuntimeException exception) {
+                callbackPermits.release();
+                System.err.println("Unable to enqueue observer notification for " + client.busId
+                        + ": " + exception);
+                removeUnreachableClient(client);
+            }
+        }
+        return new Demo.NotificationReceipt(expected, 0, queued);
+    }
+
+    private Demo.NotificationReceipt notifyClientsSynchronously(String message, String targetBusId) {
         ClientRegistration[] clients = registry.listClients();
         int expected = 0;
         int delivered = 0;
@@ -143,11 +188,11 @@ public class ControlCenter implements Demo.NotificationSubject {
             } catch (java.util.concurrent.ExecutionException | TimeoutException
                      | RuntimeException exception) {
                 System.err.println("Unable to notify observer " + client.busId + ": "
-                        + exception.getMessage());
+                        + exception);
                 removeUnreachableClient(client);
             }
         }
-        return new Demo.NotificationReceipt(expected, delivered);
+        return new Demo.NotificationReceipt(expected, delivered, 0);
     }
 
     private void removeUnreachableClient(ClientRegistration client) {
@@ -172,5 +217,14 @@ public class ControlCenter implements Demo.NotificationSubject {
             throw new IllegalArgumentException(
                     "Image message fields must be present and image data non-empty");
         }
+    }
+
+    private static int maxInFlightCallbacks() {
+        int configured = Integer.getInteger("notification.max.inflight",
+                DEFAULT_MAX_IN_FLIGHT_CALLBACKS);
+        if (configured < 1) {
+            throw new IllegalArgumentException("notification.max.inflight must be positive");
+        }
+        return configured;
     }
 }
